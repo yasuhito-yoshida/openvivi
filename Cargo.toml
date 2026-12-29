@@ -1,0 +1,16 @@
+[package]
+name = "openvivi"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+arboard = { version = "3.7", default-features = false }
+eframe = { version = "0.31.1", default-features = false, features = ["glow", "x11", "default_fonts"] }
+glob = "0.3.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+regex = "1.13.2"
+resvg = { version = "0.45", default-features = false }
+serde_json = "1.0.157"
+ttf-parser = "0.25"
+unicode-width = "0.2.3"

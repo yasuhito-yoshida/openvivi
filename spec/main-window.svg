@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400" viewBox="0 0 1600 400" font-family="Segoe UI, sans-serif" font-size="14">
+<title>OpenViVi — 空の文書</title>
+<path fill="#efefef" d="M0 0H1600V400H0Z"/>
+<path fill="#fafafa" d="M0 0H1600V48H0Z"/>
+<g id="toolbar" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+<g id="T01" transform="translate(16 12)" color="#161b22"><title>T01 新規作成</title><path d="M4 2H14L20 8V22H4Z M14 2V8H20" fill="#fff" stroke="currentColor"/></g>
+<g id="T02" transform="translate(56 12)" color="#161b22"><title>T02 開く</title><path d="M2 20V5H9L12 8H19V20Z" fill="#ffe163" stroke="currentColor"/><path d="M2 20L6 11H23L19 20Z" fill="#ffe163" stroke="currentColor"/></g>
+<g id="T03" transform="translate(96 12)" color="#161b22"><title>T03 保存</title><path d="M3 2H18L22 6V22H3Z" fill="#ffe163" stroke="currentColor"/><path d="M7 2H17V9H7Z M6 22V13H19V22Z" fill="#fff" stroke="currentColor"/><path d="M14 4V7 M9 16H16 M9 19H16" fill="none" stroke="currentColor"/></g>
+<g id="T04" transform="translate(136 12)" color="#161b22"><title>T04 すべて保存</title><g transform="translate(5 0) scale(.81)"><path d="M3 2H18L22 6V22H3Z" fill="#ffe163" stroke="currentColor"/><path d="M7 2H17V9H7Z M6 22V13H19V22Z" fill="#fff" stroke="currentColor"/><path d="M14 4V7 M9 16H16 M9 19H16" fill="none" stroke="currentColor"/></g><g transform="translate(0 5) scale(.81)"><path d="M3 2H18L22 6V22H3Z" fill="#ffe163" stroke="currentColor"/><path d="M7 2H17V9H7Z M6 22V13H19V22Z" fill="#fff" stroke="currentColor"/><path d="M14 4V7 M9 16H16 M9 19H16" fill="none" stroke="currentColor"/></g></g>
+<path stroke="#b8bbc0" d="M176 9V39"/>
+<g id="T05" transform="translate(192 12)" color="#161b22"><title>T05 切り取り</title><path d="M8 16L19 2 M5 2L16 16" fill="none" stroke="currentColor"/><path d="M9 18a3 3 0 1 0 -6 0a3 3 0 1 0 6 0 M21 18a3 3 0 1 0 -6 0a3 3 0 1 0 6 0" fill="none" stroke="#1448cb"/></g>
+<g id="T06" transform="translate(232 12)" color="#161b22"><title>T06 コピー</title><g transform="translate(-1 0) scale(.8)"><path d="M4 2H14L20 8V22H4Z M14 2V8H20" fill="#fff" stroke="currentColor"/></g><g transform="translate(6 5) scale(.8)"><path d="M4 2H14L20 8V22H4Z M14 2V8H20" fill="#fff" stroke="currentColor"/></g><path d="M12 14H19 M12 17H19" fill="none" stroke="#1448cb"/></g>
+<g id="T07" transform="translate(272 12)" color="#161b22"><title>T07 貼り付け</title><path d="M4 5H20V22H4Z" fill="#ffe163" stroke="currentColor"/><path d="M8 2H16V7H8Z M8 10H22V22H8Z" fill="#fff" stroke="currentColor"/><path d="M11 14H19 M11 18H19" fill="none" stroke="#1448cb"/></g>
+<g id="T08" transform="translate(312 12)" color="#9da1a6"><title>T08 元に戻す</title><path d="M3 12C4 1 21 1 21 13Q21 19 15 20 M3 5V12H10" fill="none" stroke="currentColor"/></g>
+<g id="T09" transform="translate(352 12)" color="#9da1a6"><title>T09 やり直す</title><g transform="translate(24 0) scale(-1 1)"><path d="M3 12C4 1 21 1 21 13Q21 19 15 20 M3 5V12H10" fill="none" stroke="currentColor"/></g></g>
+<path stroke="#b8bbc0" d="M392 9V39"/>
+<g id="T10" transform="translate(408 12)" color="#161b22"><title>T10 左揃え</title><path d="M3 4H21 M3 8h10 M3 12H21 M3 16h10 M3 20H21" fill="none" stroke="currentColor"/></g>
+<g id="T11" transform="translate(448 12)" color="#161b22"><title>T11 中央揃え</title><path d="M3 4H21 M7 8h10 M3 12H21 M7 16h10 M3 20H21" fill="none" stroke="currentColor"/></g>
+<g id="T12" transform="translate(488 12)" color="#161b22"><title>T12 右揃え</title><path d="M3 4H21 M11 8h10 M3 12H21 M11 16h10 M3 20H21" fill="none" stroke="currentColor"/></g>
+<path stroke="#b8bbc0" d="M528 9V39"/>
+<g id="T13" transform="translate(544 12)" color="#161b22"><title>T13 記録開始・停止</title><circle cx="12" cy="12" r="9" fill="#e71824"/></g>
+<g id="T14" transform="translate(584 12)" color="#9da1a6"><title>T14 再生</title><path d="M6 3L21 12L6 21Z" fill="currentColor" stroke="currentColor"/></g>
+<path stroke="#b8bbc0" d="M624 9V39"/>
+<g id="T15" transform="translate(640 12)" color="#161b22"><title>T15 検索</title><path d="M2 14L6 4H10V18H2Z M22 14L18 4H14V18H22Z M10 10H14V14H10Z" fill="#161b22" stroke="currentColor"/><path d="M3 15H9V20H3Z M15 15H21V20H15Z" fill="#fff" stroke="currentColor"/><path d="M6 7L4 12 M16 7V12" fill="none" stroke="#fff"/></g>
+<g id="T16" transform="translate(680 12)" color="#161b22"><title>T16 次を検索</title><path d="M5 7Q12 -2 19 7 M19 2V7H14" fill="none" stroke="#1448cb"/><g transform="translate(2 6) scale(.83)"><path d="M2 14L6 4H10V18H2Z M22 14L18 4H14V18H22Z M10 10H14V14H10Z" fill="#161b22" stroke="currentColor"/><path d="M3 15H9V20H3Z M15 15H21V20H15Z" fill="#fff" stroke="currentColor"/><path d="M6 7L4 12 M16 7V12" fill="none" stroke="#fff"/></g></g>
+<g id="T17" transform="translate(720 12)" color="#161b22"><title>T17 前を検索</title><g transform="translate(24 0) scale(-1 1)"><path d="M5 7Q12 -2 19 7 M19 2V7H14" fill="none" stroke="#1448cb"/></g><g transform="translate(2 6) scale(.83)"><path d="M2 14L6 4H10V18H2Z M22 14L18 4H14V18H22Z M10 10H14V14H10Z" fill="#161b22" stroke="currentColor"/><path d="M3 15H9V20H3Z M15 15H21V20H15Z" fill="#fff" stroke="currentColor"/><path d="M6 7L4 12 M16 7V12" fill="none" stroke="#fff"/></g></g>
+<g id="T18" transform="translate(760 12)" color="#161b22"><title>T18 置換</title><g transform="translate(-1 0) scale(.83)"><path d="M4 2H14L20 8V22H4Z M14 2V8H20" fill="#fff" stroke="currentColor"/></g><g transform="translate(8 9) scale(.68)"><path d="M2 14L6 4H10V18H2Z M22 14L18 4H14V18H22Z M10 10H14V14H10Z" fill="#161b22" stroke="currentColor"/><path d="M3 15H9V20H3Z M15 15H21V20H15Z" fill="#fff" stroke="currentColor"/><path d="M6 7L4 12 M16 7V12" fill="none" stroke="#fff"/></g></g>
+<g id="T19" transform="translate(800 12)" color="#161b22"><title>T19 GREP 検索</title><g transform="scale(.84)"><path d="M2 20V5H9L12 8H19V20Z" fill="#ffe163" stroke="currentColor"/><path d="M2 20L6 11H23L19 20Z" fill="#ffe163" stroke="currentColor"/></g><g transform="translate(8 9) scale(.68)"><path d="M2 14L6 4H10V18H2Z M22 14L18 4H14V18H22Z M10 10H14V14H10Z" fill="#161b22" stroke="currentColor"/><path d="M3 15H9V20H3Z M15 15H21V20H15Z" fill="#fff" stroke="currentColor"/><path d="M6 7L4 12 M16 7V12" fill="none" stroke="#fff"/></g></g>
+<g id="T20" transform="translate(840 12)" color="#161b22"><title>T20 検索結果一覧</title><path d="M2 4H22V21H2Z" fill="#161b22" stroke="currentColor"/><path d="M5 8V17 M9 6V18 M13 9V16 M17 6V18 M20 8V16" fill="none" stroke="#fff"/></g>
+<g id="T21" transform="translate(880 12)" color="#9da1a6"><title>T21 前の結果</title><path d="M12 2L3 11H9V22H15V11H21Z" fill="currentColor" stroke="currentColor"/></g>
+<g id="T22" transform="translate(920 12)" color="#9da1a6"><title>T22 次の結果</title><g transform="rotate(180 12 12)"><path d="M12 2L3 11H9V22H15V11H21Z" fill="currentColor" stroke="currentColor"/></g></g>
+<g id="T23" transform="translate(960 12)" color="#9da1a6"><title>T23 結果にジャンプ</title><path d="M9 8V3H21V21H9V16 M2 12H16 M12 8L16 12L12 16" fill="none" stroke="currentColor"/></g>
+<path stroke="#b8bbc0" d="M1000 9V39"/>
+<g id="T24" transform="translate(1016 12)" color="#161b22"><title>T24 表モード</title><path d="M2 4H22V20H2Z M8 4V20 M16 4V20 M2 9H22 M2 15H22" fill="#def4ff" stroke="#1448cb"/></g>
+<g id="T25" transform="translate(1056 12)" color="#161b22"><title>T25 矩形選択</title><path d="M2 3H17V18H2Z" fill="#d0d4d7" stroke="currentColor"/><path d="M12 10L22 16L18 17L21 22H18L15 18L12 21Z" fill="#fff" stroke="currentColor"/></g>
+<g id="T26" transform="translate(1096 12)" color="#9da1a6"><title>T26 矩形貼り付け</title><path d="M3 3H21V21H3Z M12 5V16 M7 11L12 16L17 11 M7 19H17" fill="none" stroke="currentColor"/></g>
+<path stroke="#b8bbc0" d="M1136 9V39"/>
+<g id="T27" transform="translate(1152 12)" color="#161b22"><title>T27 編集モード切替</title><path d="M4 2H14L20 8V22H4Z M14 2V8H20" fill="#fff" stroke="currentColor"/><path d="M7 18L9 13L20 2L23 5L12 16Z" fill="#1448cb" stroke="currentColor"/><path d="M7 18L9 13L12 16Z" fill="#ffe163" stroke="currentColor"/></g>
+<g id="T28" transform="translate(1192 12)" color="#161b22"><title>T28 上へ</title><g transform="rotate(0 12 12)"><path d="M12 2L3 11H9V22H15V11H21Z" fill="#fff" stroke="currentColor"/></g></g>
+<g id="T29" transform="translate(1232 12)" color="#161b22"><title>T29 下へ</title><g transform="rotate(180 12 12)"><path d="M12 2L3 11H9V22H15V11H21Z" fill="#fff" stroke="currentColor"/></g></g>
+<g id="T30" transform="translate(1272 12)" color="#161b22"><title>T30 左へ</title><g transform="rotate(-90 12 12)"><path d="M12 2L3 11H9V22H15V11H21Z" fill="#fff" stroke="currentColor"/></g></g>
+<g id="T31" transform="translate(1312 12)" color="#161b22"><title>T31 右へ</title><g transform="rotate(90 12 12)"><path d="M12 2L3 11H9V22H15V11H21Z" fill="#fff" stroke="currentColor"/></g></g>
+<path stroke="#b8bbc0" d="M1352 9V39"/>
+<g id="T32" transform="translate(1368 12)" color="#161b22"><title>T32 印刷</title><path d="M6 3H18V10H6Z" fill="#fff" stroke="currentColor"/><path d="M2 17V9H22V17Z" fill="#ced4dc" stroke="currentColor"/><path d="M6 14H18V22H6Z" fill="#fff" stroke="currentColor"/><path d="M16 11H19 M9 17H15 M9 20H15" fill="none" stroke="currentColor"/></g>
+<g id="T33" transform="translate(1408 12)" color="#161b22"><title>T33 印刷プレビュー</title><path d="M6 3H18V10H6Z" fill="#fff" stroke="currentColor"/><path d="M2 17V9H22V17Z" fill="#ced4dc" stroke="currentColor"/><path d="M6 14H18V22H6Z" fill="#fff" stroke="currentColor"/><path d="M16 11H19 M9 17H15 M9 20H15" fill="none" stroke="currentColor"/><path d="M9 14H20V22H9Z M12 17H17 M12 20H17" fill="#eef6ff" stroke="#1448cb"/></g>
+<path stroke="#b8bbc0" d="M1448 9V39"/>
+<g id="T34" transform="translate(1464 12)" color="#9da1a6"><title>T34 メッセージ</title><path d="M3 4H21V17H12L7 22V17H3Z M7 10h.5 M12 10h.5 M17 10h.5" fill="none" stroke="currentColor"/></g>
+<g id="T35" transform="translate(1504 12)" color="#161b22"><title>T35 バージョン情報</title><circle cx="12" cy="12" r="10" fill="#1448cb"/><path d="M12 6V7 M10 10H12V18 M10 18H14" fill="none" stroke="#fff"/></g>
+</g>
+<path fill="#888" d="M0 48H1600V80H0Z"/>
+<path fill="#fafafa" d="M6 80V53H109L117 80Z"/>
+<text x="22" y="72">Untitled</text>
+<path fill="#c0c0c0" d="M44 80H1584V112H44Z"/>
+<path fill="#d0d0d0" d="M44 112H116V356H44Z"/>
+<path fill="white" d="M116 112H1584V356H116Z"/>
+<rect x="8" y="82" width="28" height="28" fill="white" stroke="red"/>
+<path stroke="#222" d="M116 96H1584 M126 96v4 M136 96v4 M146 96v4 M156 96v4 M166 96v9 M176 96v4 M186 96v4 M196 96v4 M206 96v4 M216 96v9 M226 96v4 M236 96v4 M246 96v4 M256 96v4 M266 96v9 M276 96v4 M286 96v4 M296 96v4 M306 96v4 M316 96v9 M326 96v4 M336 96v4 M346 96v4 M356 96v4 M366 96v9 M376 96v4 M386 96v4 M396 96v4 M406 96v4 M416 96v9 M426 96v4 M436 96v4 M446 96v4 M456 96v4 M466 96v9 M476 96v4 M486 96v4 M496 96v4 M506 96v4 M516 96v9 M526 96v4 M536 96v4 M546 96v4 M556 96v4 M566 96v9 M576 96v4 M586 96v4 M596 96v4 M606 96v4 M616 96v9 M626 96v4 M636 96v4 M646 96v4 M656 96v4 M666 96v9 M676 96v4 M686 96v4 M696 96v4 M706 96v4 M716 96v9 M726 96v4 M736 96v4 M746 96v4 M756 96v4 M766 96v9 M776 96v4 M786 96v4 M796 96v4 M806 96v4 M816 96v9 M826 96v4 M836 96v4 M846 96v4 M856 96v4 M866 96v9 M876 96v4 M886 96v4 M896 96v4 M906 96v4 M916 96v9 M926 96v4 M936 96v4 M946 96v4 M956 96v4 M966 96v9 M976 96v4 M986 96v4 M996 96v4 M1006 96v4 M1016 96v9 M1026 96v4 M1036 96v4 M1046 96v4 M1056 96v4 M1066 96v9 M1076 96v4 M1086 96v4 M1096 96v4 M1106 96v4 M1116 96v9 M1126 96v4 M1136 96v4 M1146 96v4 M1156 96v4 M1166 96v9 M1176 96v4 M1186 96v4 M1196 96v4 M1206 96v4 M1216 96v9 M1226 96v4 M1236 96v4 M1246 96v4 M1256 96v4 M1266 96v9 M1276 96v4 M1286 96v4 M1296 96v4 M1306 96v4 M1316 96v9 M1326 96v4 M1336 96v4 M1346 96v4 M1356 96v4 M1366 96v9 M1376 96v4 M1386 96v4 M1396 96v4 M1406 96v4 M1416 96v9 M1426 96v4 M1436 96v4 M1446 96v4 M1456 96v4 M1466 96v9 M1476 96v4 M1486 96v4 M1496 96v4 M1506 96v4 M1516 96v9 M1526 96v4 M1536 96v4 M1546 96v4 M1556 96v4 M1566 96v9 M1576 96v4"/>
+<rect x="209" y="83" width="14" height="26" fill="silver"/><text x="216" y="103" text-anchor="middle" font-size="20">1</text>
+<rect x="309" y="83" width="14" height="26" fill="silver"/><text x="316" y="103" text-anchor="middle" font-size="20">2</text>
+<rect x="409" y="83" width="14" height="26" fill="silver"/><text x="416" y="103" text-anchor="middle" font-size="20">3</text>
+<rect x="509" y="83" width="14" height="26" fill="silver"/><text x="516" y="103" text-anchor="middle" font-size="20">4</text>
+<rect x="609" y="83" width="14" height="26" fill="silver"/><text x="616" y="103" text-anchor="middle" font-size="20">5</text>
+<rect x="709" y="83" width="14" height="26" fill="silver"/><text x="716" y="103" text-anchor="middle" font-size="20">6</text>
+<rect x="809" y="83" width="14" height="26" fill="silver"/><text x="816" y="103" text-anchor="middle" font-size="20">7</text>
+<rect x="909" y="83" width="14" height="26" fill="silver"/><text x="916" y="103" text-anchor="middle" font-size="20">8</text>
+<rect x="1009" y="83" width="14" height="26" fill="silver"/><text x="1016" y="103" text-anchor="middle" font-size="20">9</text>
+<rect x="1109" y="83" width="14" height="26" fill="silver"/><text x="1116" y="103" text-anchor="middle" font-size="20">0</text>
+<rect x="1209" y="83" width="14" height="26" fill="silver"/><text x="1216" y="103" text-anchor="middle" font-size="20">1</text>
+<rect x="1309" y="83" width="14" height="26" fill="silver"/><text x="1316" y="103" text-anchor="middle" font-size="20">2</text>
+<rect x="1409" y="83" width="14" height="26" fill="silver"/><text x="1416" y="103" text-anchor="middle" font-size="20">3</text>
+<rect x="1509" y="83" width="14" height="26" fill="silver"/><text x="1516" y="103" text-anchor="middle" font-size="20">4</text>
+<path d="M116 80V112" stroke="black" stroke-width="5"/>
+<text x="94" y="134" font-size="20">1</text>
+<text x="118" y="134" fill="blue" font-family="monospace" font-size="20">[EOF]</text>
+<path stroke="black" d="M116 114V137"/>
+<path stroke="red" d="M44 139.5H1584"/>
+<path stroke="#bbb" stroke-width="10" d="M1592 84V352 M120 364H1580"/>
+<path stroke="#aaa" d="M0 372H1600 M44 80V356"/>
+<text x="12" y="391">INSERT</text><text x="1395" y="391">1 行　1 列　全 1 行　UTF-8</text>
+</svg>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenViVi 開発"
+  short_description: "Rust GUI の編集操作やファイル保存を実装し、回帰テストで検証する"
+  default_prompt: "$openvivi-dev を使って OpenViVi の変更を実装し、検証してください。"

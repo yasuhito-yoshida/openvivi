@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 40 40">
+<title>T36 Markdownプレビュー</title>
+<rect width="40" height="40" rx="3" fill="none"/>
+<g transform="translate(8 8)" fill="none" stroke="#253547" stroke-width="1.6" stroke-linejoin="round">
+<path d="M2 1H16L22 7V23H2Z" fill="white"/>
+<path d="M16 1V7H22"/>
+<path d="M5 18V10L8 14L11 10V18"/>
+<path d="M17 10V18M14 15L17 18L20 15" stroke="#225cc4"/>
+</g></svg>
