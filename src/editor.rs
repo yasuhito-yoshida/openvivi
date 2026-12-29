@@ -2,6 +2,7 @@ mod commands;
 mod edit;
 mod ex;
 mod file_browser;
+mod file_menu;
 mod markdown;
 mod menu;
 mod printing;

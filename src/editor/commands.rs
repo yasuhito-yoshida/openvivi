@@ -10,6 +10,10 @@ pub struct Tools {
     pub highlight: usize,
     pub anchor: Pos2,
     pub block: bool,
+    pub file_list: Option<super::file_menu::FileList>,
+    pub file_list_index: usize,
+    pub file_list_reveal: bool,
+    pub file_list_anchor: Pos2,
     pub recording: bool,
     steps: Vec<Step>,
     pub play: Option<(usize, Snapshot, usize)>,
@@ -35,6 +39,10 @@ impl Editor {
     pub(super) fn checked(&self, id: usize) -> bool {
         let e = &self.tabs[self.active].edit;
         match id {
+            47 => self.tabs[self.active]
+                .doc
+                .path()
+                .is_some_and(|path| self.recent.is_pinned(path)),
             42 => self.tabs[self.active].markdown.open,
             13 => self.tools.recording,
             20 | 34 => self.tools.search.panel == id,
@@ -57,6 +65,9 @@ impl Editor {
         match id {
             42 => self.markdown_enabled(),
             24 if t.markdown.open => false,
+            47 => t.doc.path().is_some(),
+            45 | 46 => true,
+            1000.. => self.recent.pinned.get(id - 1000).is_some(),
             44 => !self.recent.files.is_empty(),
             100..=109 => self.recent.files.get(id - 100).is_some(),
             3 => !t.edit.readonly,
@@ -185,6 +196,16 @@ impl Editor {
             42 => {
                 let open = !t.markdown.open;
                 let _ = self.set_markdown(open);
+            }
+            47 => {
+                if let Some(path) = t.doc.path().map(std::path::PathBuf::from) {
+                    self.toggle_file_pin(&path);
+                }
+            }
+            1000.. => {
+                if let Some(path) = self.recent.pinned.get(id - 1000).cloned() {
+                    self.open(path)
+                }
             }
             44 => {
                 if let Err(e) = self.recent.clear() {

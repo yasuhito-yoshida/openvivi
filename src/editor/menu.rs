@@ -4,7 +4,7 @@ const GROUPS: [(&str, Key, &[usize]); 6] = [
     (
         "ファイル(F)",
         Key::F,
-        &[1, 2, 3, 36, 4, 39, 40, 41, 33, 32, 37],
+        &[1, 2, 3, 36, 4, 39, 40, 41, 45, 46, 47, 33, 32, 37],
     ),
     (
         "編集(E)",
@@ -47,6 +47,15 @@ pub fn shortcut(id: usize) -> &'static str {
     }
 }
 fn label(id: usize) -> &'static str {
+    if id == 45 {
+        return "最近のファイル ▶";
+    }
+    if id == 46 {
+        return "ピン留めしたファイル ▶";
+    }
+    if id == 47 {
+        return "現在のファイルをピン留め";
+    }
     if id == 42 {
         return "Markdownプレビュー";
     }
@@ -68,28 +77,13 @@ fn label(id: usize) -> &'static str {
 }
 impl Editor {
     fn menu_items(&self, g: usize) -> Vec<usize> {
-        let mut items = GROUPS[g].2.to_vec();
-        if g == 0 {
-            items.splice(
-                8..8,
-                (100..100 + self.recent.files.len()).chain(std::iter::once(44)),
-            );
-        }
-        items
+        GROUPS[g].2.to_vec()
     }
     fn menu_label(&self, id: usize) -> String {
-        if id >= 100 {
-            let p = &self.recent.files[id - 100];
-            let name = p.file_name().unwrap_or_default().to_string_lossy();
-            let parent = p
-                .parent()
-                .and_then(|p| p.file_name())
-                .unwrap_or_default()
-                .to_string_lossy();
-            format!("{}  {} — {}", id - 99, name, parent)
-        } else {
-            label(id).into()
+        if id == 47 && self.checked(47) {
+            return "現在のファイルのピン留めを解除".into();
         }
+        label(id).into()
     }
 
     fn shortcuts(&mut self, ctx: &Context) {
@@ -150,43 +144,62 @@ impl Editor {
             || self.tools.play.is_some()
             || self.vi.active();
         if disabled {
-            self.tools.menu = None
+            self.tools.menu = None;
+            self.tools.file_list = None;
         }
+        let navigation =
+            ctx.input(|i| i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::ArrowUp));
         let mut command = None;
         let mut opening = false;
+        let mut parent_outside = false;
         self.tools.block = self.tools.menu.is_some();
         if !disabled {
             for (n, (_, key, _)) in GROUPS.iter().enumerate() {
                 if ctx.input_mut(|i| i.consume_key(Modifiers::ALT, *key))
                     || n == 0 && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F10))
                 {
+                    self.tools.file_list = None;
                     self.tools.menu = Some(n);
                     self.tools.highlight = 0;
                     opening = true;
                 }
             }
             if let Some(g) = self.tools.menu {
-                let keys = |k| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
-                let items = self.menu_items(g);
-                if keys(Key::Escape) {
-                    self.tools.menu = None
-                } else if keys(Key::ArrowRight) {
-                    self.tools.menu = Some((g + 1) % 6);
-                    self.tools.highlight = 0
-                } else if keys(Key::ArrowLeft) {
-                    self.tools.menu = Some((g + 5) % 6);
-                    self.tools.highlight = 0
-                } else if keys(Key::Enter) {
-                    command = Some(items[self.tools.highlight])
+                if self.tools.file_list.is_some() {
+                    command = self.file_list_keys(ctx);
                 } else {
-                    let up = keys(Key::ArrowUp);
-                    if up || keys(Key::ArrowDown) {
-                        for _ in &items {
-                            self.tools.highlight = (self.tools.highlight
-                                + if up { items.len() - 1 } else { 1 })
-                                % items.len();
-                            if self.enabled(items[self.tools.highlight]) {
-                                break;
+                    let keys = |k| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
+                    let items = self.menu_items(g);
+                    if keys(Key::Escape) {
+                        self.tools.menu = None
+                    } else if matches!(items[self.tools.highlight], 45 | 46)
+                        && keys(Key::ArrowRight)
+                    {
+                        let list = if items[self.tools.highlight] == 45 {
+                            super::file_menu::FileList::Recent
+                        } else {
+                            super::file_menu::FileList::Pinned
+                        };
+                        self.open_file_list(list, self.tools.file_list_anchor);
+                        opening = true;
+                    } else if keys(Key::ArrowRight) {
+                        self.tools.menu = Some((g + 1) % 6);
+                        self.tools.highlight = 0
+                    } else if keys(Key::ArrowLeft) {
+                        self.tools.menu = Some((g + 5) % 6);
+                        self.tools.highlight = 0
+                    } else if keys(Key::Enter) {
+                        command = Some(items[self.tools.highlight])
+                    } else {
+                        let up = keys(Key::ArrowUp);
+                        if up || keys(Key::ArrowDown) {
+                            for _ in &items {
+                                self.tools.highlight = (self.tools.highlight
+                                    + if up { items.len() - 1 } else { 1 })
+                                    % items.len();
+                                if self.enabled(items[self.tools.highlight]) {
+                                    break;
+                                }
                             }
                         }
                     }
@@ -212,6 +225,7 @@ impl Editor {
                         }
                         let r = ui.selectable_label(self.tools.menu == Some(n), *name);
                         if r.clicked() {
+                            self.tools.file_list = None;
                             self.tools.menu = if self.tools.menu == Some(n) {
                                 None
                             } else {
@@ -244,7 +258,7 @@ impl Editor {
             });
         if let Some(g) = self.tools.menu {
             self.tools.block = true;
-            let items = GROUPS[g].2;
+            let items = self.menu_items(g);
             if !self.enabled(items[self.tools.highlight])
                 && let Some(n) = items.iter().position(|&id| self.enabled(id))
             {
@@ -253,6 +267,7 @@ impl Editor {
             let response = Area::new(Id::new("commands"))
                 .order(Order::Foreground)
                 .fixed_pos(self.tools.anchor)
+                .default_size(vec2(350., (ctx.screen_rect().height() - 55.).min(760.)))
                 .show(ctx, |ui| {
                     Frame::popup(ui.style()).show(ui, |ui| {
                         let ui_font = FontId::proportional(crate::appearance::ui_size(ctx));
@@ -274,21 +289,13 @@ impl Editor {
                                         + 60.
                                 })
                             })
-                            .fold(322_f32, f32::max);
+                            .fold(322_f32, f32::max)
+                            .min((ctx.screen_rect().width() - 40.).max(200.));
                         ui.set_min_width(width);
                         ScrollArea::vertical()
-                            .max_height((ctx.screen_rect().height() - 55.).min(520.))
+                            .max_height((ctx.screen_rect().height() - 55.).min(760.))
                             .show(ui, |ui| {
                                 for (n, &id) in items.iter().enumerate() {
-                                    if g == 0
-                                        && (id == 100 || id == 44 && self.recent.files.is_empty())
-                                    {
-                                        ui.separator();
-                                        ui.label("最近使ったファイル（最大10件）");
-                                        if self.recent.files.is_empty() {
-                                            ui.label("履歴はありません");
-                                        }
-                                    }
                                     let title = if id == 13 && self.tools.recording {
                                         "記録停止"
                                     } else {
@@ -302,6 +309,7 @@ impl Editor {
                                     let r = ui.add_enabled(
                                         self.enabled(id),
                                         Button::new(text)
+                                            .truncate()
                                             .shortcut_text(shortcut(id))
                                             .selected(n == self.tools.highlight)
                                             .min_size(vec2(
@@ -309,12 +317,10 @@ impl Editor {
                                                 crate::appearance::row_height(ctx),
                                             )),
                                     );
-                                    if n == self.tools.highlight
-                                        && ctx.input(|i| {
-                                            i.key_pressed(Key::ArrowDown)
-                                                || i.key_pressed(Key::ArrowUp)
-                                        })
-                                    {
+                                    if matches!(id, 45 | 46) && n == self.tools.highlight {
+                                        self.tools.file_list_anchor = r.rect.right_top();
+                                    }
+                                    if n == self.tools.highlight && navigation {
                                         r.scroll_to_me(None)
                                     }
                                     if id >= 100 {
@@ -323,6 +329,10 @@ impl Editor {
                                         );
                                     }
                                     if r.clicked() {
+                                        if matches!(id, 45 | 46) {
+                                            self.tools.highlight = n;
+                                            self.tools.file_list_anchor = r.rect.right_top();
+                                        }
                                         command = Some(id)
                                     }
                                     r.on_disabled_hover_text(
@@ -333,11 +343,33 @@ impl Editor {
                     });
                 });
             if !opening && response.response.clicked_elsewhere() {
-                self.tools.menu = None
+                parent_outside = true;
             }
+        }
+        if let Some(id @ (45 | 46)) = command {
+            let list = if id == 45 {
+                super::file_menu::FileList::Recent
+            } else {
+                super::file_menu::FileList::Pinned
+            };
+            self.open_file_list(list, self.tools.file_list_anchor);
+            command = None;
+            opening = true;
+        }
+        if self.tools.menu != Some(0) {
+            self.tools.file_list = None;
+        }
+        let (child_command, child_contains) = self.file_list_popup(ctx);
+        if let Some(id) = child_command {
+            command = Some(id)
+        }
+        if parent_outside && !child_contains && !opening {
+            self.tools.menu = None;
+            self.tools.file_list = None;
         }
         if let Some(id) = command {
             self.tools.menu = None;
+            self.tools.file_list = None;
             self.command(ctx, id)
         }
     }
@@ -349,5 +381,5 @@ fn menus_cover_every_command() {
         .flat_map(|g| g.2.iter().copied())
         .collect::<Vec<_>>();
     ids.sort();
-    assert_eq!(ids, (1..=42).collect::<Vec<_>>());
+    assert_eq!(ids, (1..=42).chain([45, 46, 47]).collect::<Vec<_>>());
 }

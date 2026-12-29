@@ -5,6 +5,7 @@ use std::{
 #[derive(Default)]
 pub struct Recent {
     pub files: Vec<PathBuf>,
+    pub pinned: Vec<PathBuf>,
     pub directory: Option<PathBuf>,
     storage: Option<PathBuf>,
 }
@@ -55,6 +56,20 @@ impl Recent {
                 this.files.push(path)
             }
         }
+        if let Some(pinned) = value.get("pinned") {
+            for path in pinned
+                .as_array()
+                .ok_or_else(|| io::Error::other("ピン留めの形式が不正です"))?
+            {
+                let path = path
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("ピン留めのパスが不正です"))?;
+                let path = identity(Path::new(path));
+                if !this.pinned.contains(&path) {
+                    this.pinned.push(path)
+                }
+            }
+        }
         this.directory = value
             .get("directory")
             .and_then(|p| p.as_str())
@@ -70,6 +85,19 @@ impl Recent {
         self.files.truncate(10);
         self.persist()
     }
+    pub fn is_pinned(&self, path: &Path) -> bool {
+        let key = identity(path);
+        self.pinned.iter().any(|p| identity(p) == key)
+    }
+    pub fn toggle_pin(&mut self, path: &Path) -> io::Result<()> {
+        let key = identity(path);
+        if self.is_pinned(&key) {
+            self.pinned.retain(|p| identity(p) != key)
+        } else {
+            self.pinned.push(key)
+        }
+        self.persist()
+    }
     pub fn clear(&mut self) -> io::Result<()> {
         self.files.clear();
         self.persist()
@@ -83,7 +111,7 @@ impl Recent {
             .ok_or_else(|| io::Error::other("履歴保存先が不正です"))?;
         fs::create_dir_all(parent)?;
         let data = serde_json::to_vec_pretty(
-            &serde_json::json!({"files":self.files,"directory":self.directory}),
+            &serde_json::json!({"files":self.files,"pinned":self.pinned,"directory":self.directory}),
         )?;
         let temp = parent.join(format!(".recent-{}.tmp", std::process::id()));
         fs::write(&temp, data)?;
@@ -110,6 +138,41 @@ impl super::Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pins_survive_history_limits_clear_and_restart() {
+        let root = std::env::temp_dir().join(format!("openvivi-pins-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let data = root.join("recent.json");
+        let file = root.join("日本 語.md");
+        fs::write(&file, "text").unwrap();
+        // Migration keeps an old record without a pinned field.
+        fs::write(
+            &data,
+            serde_json::to_vec(&serde_json::json!({"files":[file],"directory":root})).unwrap(),
+        )
+        .unwrap();
+        let mut r = Recent::load(data.clone()).unwrap();
+        assert_eq!(r.files.len(), 1);
+        assert!(r.pinned.is_empty());
+        r.toggle_pin(&file).unwrap();
+        assert!(r.is_pinned(&root.join("./日本 語.md")));
+        for n in 0..11 {
+            r.touch(&root.join(format!("{n}.txt"))).unwrap()
+        }
+        assert_eq!(r.files.len(), 10);
+        assert_eq!(r.pinned.len(), 1);
+        r.clear().unwrap();
+        let mut restored = Recent::load(data.clone()).unwrap();
+        assert!(restored.files.is_empty());
+        assert_eq!(restored.pinned, vec![file.canonicalize().unwrap()]);
+        restored.toggle_pin(&file).unwrap();
+        assert!(restored.pinned.is_empty());
+        assert!(file.exists());
+        assert!(Recent::load(data.clone()).unwrap().pinned.is_empty());
+        fs::remove_file(file).unwrap();
+        fs::remove_file(data).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
     #[test]
     fn bounded_deduplicated_and_persistent() {
         let root = std::env::temp_dir().join(format!("openvivi-recent-{}", std::process::id()));

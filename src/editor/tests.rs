@@ -352,10 +352,12 @@ fn recent_menu_keyboard_dispatch() {
     e.add(Document::default());
     frame(&mut e, &ctx, vec![]);
     frame(&mut e, &ctx, vec![key(Key::F10, Modifiers::NONE)]);
-    // File menu entries through "previous tab", then the first recent entry.
+    // Open the recent-files submenu, then select its first file.
     for _ in 0..8 {
         frame(&mut e, &ctx, vec![key(Key::ArrowDown, Modifiers::NONE)]);
     }
+    frame(&mut e, &ctx, vec![key(Key::Enter, Modifiers::NONE)]);
+    assert!(e.tools.file_list == Some(super::file_menu::FileList::Recent));
     frame(&mut e, &ctx, vec![key(Key::Enter, Modifiers::NONE)]);
     assert_eq!(e.active, 0);
     assert_eq!(e.tabs.len(), 2);
@@ -665,4 +667,94 @@ fn font_information_uses_the_loaded_metadata() {
     assert_eq!(e.tools.window, Some(35));
     let report = crate::appearance::font_report(&ctx);
     assert!(report.loaded.iter().all(|font| font.weight == 400));
+}
+
+#[test]
+fn pinned_menu_opens_dirty_tab_and_unpins_without_deleting() {
+    let file = std::env::temp_dir().join(format!("openvivi-pinned-tab-{}.md", std::process::id()));
+    fs::write(&file, "disk").unwrap();
+    let ctx = Context::default();
+    let mut e = Editor::default();
+    assert!(!e.enabled(47));
+    e.open(file.clone());
+    e.tabs[0].doc.text = "未保存".into();
+    e.command(&ctx, 47);
+    assert!(e.recent.is_pinned(&file));
+    e.add(Document::default());
+    frame(&mut e, &ctx, vec![]);
+    frame(&mut e, &ctx, vec![key(Key::F10, Modifiers::NONE)]);
+    for _ in 0..9 {
+        frame(&mut e, &ctx, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    }
+    frame(&mut e, &ctx, vec![key(Key::ArrowRight, Modifiers::NONE)]);
+    assert!(e.tools.file_list == Some(super::file_menu::FileList::Pinned));
+    frame(&mut e, &ctx, vec![key(Key::Enter, Modifiers::NONE)]);
+    assert_eq!(e.active, 0);
+    assert_eq!(e.tabs[0].doc.text, "未保存");
+    e.command(&ctx, 44);
+    assert!(e.recent.files.is_empty());
+    assert!(e.recent.is_pinned(&file));
+    e.open_file_list(super::file_menu::FileList::Pinned, pos2(330., 60.));
+    frame(&mut e, &ctx, vec![key(Key::Delete, Modifiers::NONE)]);
+    assert!(e.recent.pinned.is_empty());
+    assert_eq!(e.tabs.len(), 2);
+    assert!(file.exists());
+    fs::remove_file(file).unwrap();
+}
+#[test]
+fn recent_submenu_mouse_and_drawn_entries() {
+    use eframe::egui::{PointerButton, epaint::Shape};
+    let file = std::env::temp_dir().join(format!(
+        "openvivi-visible-recent-{}.txt",
+        std::process::id()
+    ));
+    fs::write(&file, "text").unwrap();
+    let ctx = Context::default();
+    let mut e = Editor::default();
+    e.open(file.clone());
+    let draw = |e: &mut Editor, events| {
+        ctx.run(
+            RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1300., 900.))),
+                ..Default::default()
+            },
+            |ctx| e.draw(ctx),
+        )
+    };
+    let _ = draw(&mut e, vec![]);
+    let _ = draw(&mut e, vec![key(Key::F10, Modifiers::NONE)]);
+    let output = draw(&mut e, vec![]);
+    let pos = output
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Text(t) if t.galley.job.text.contains("最近のファイル ▶") => {
+                Some(t.pos + vec2(10., 10.))
+            }
+            _ => None,
+        })
+        .expect("recent submenu must be visible");
+    for pressed in [true, false] {
+        let _ = draw(
+            &mut e,
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+    }
+    assert!(e.tools.file_list == Some(super::file_menu::FileList::Recent));
+    let _ = draw(&mut e, vec![]);
+    let output = draw(&mut e, vec![]);
+    assert!(output.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.job.text.contains("openvivi-visible-recent-"))),"recent file must be drawn");
+    // Selecting Space pins the highlighted item without closing the submenu.
+    let _ = draw(&mut e, vec![key(Key::Space, Modifiers::NONE)]);
+    assert!(e.recent.is_pinned(&file));
+    fs::remove_file(file).unwrap();
 }
