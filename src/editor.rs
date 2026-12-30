@@ -245,30 +245,26 @@ impl Editor {
         use eframe::egui::*;
         let rect = ctx.input(|i| i.screen_rect());
         let pointer = ctx.input(|i| i.pointer.clone());
+        if ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
+            return;
+        }
         let Some(pos) = pointer.interact_pos() else {
             return;
         };
-        if !pointer.primary_pressed() || ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
-            return;
-        }
-        let edge = 6.;
-        let west = pos.x <= rect.left() + edge;
-        let east = pos.x >= rect.right() - edge;
-        let north = pos.y <= rect.top() + edge;
-        let south = pos.y >= rect.bottom() - edge;
-        let direction = match (north, south, west, east) {
-            (true, _, true, _) => Some(ResizeDirection::NorthWest),
-            (true, _, _, true) => Some(ResizeDirection::NorthEast),
-            (_, true, true, _) => Some(ResizeDirection::SouthWest),
-            (_, true, _, true) => Some(ResizeDirection::SouthEast),
-            (true, _, _, _) => Some(ResizeDirection::North),
-            (_, true, _, _) => Some(ResizeDirection::South),
-            (_, _, true, _) => Some(ResizeDirection::West),
-            (_, _, _, true) => Some(ResizeDirection::East),
-            _ => None,
-        };
+        // Use a generous logical-pixel hit strip so the borderless window is
+        // still easy to resize on high-DPI displays and with small pointers.
+        let direction = resize_direction(pos, rect, 14.);
         if let Some(direction) = direction {
-            ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
+            let cursor = match direction {
+                ResizeDirection::NorthWest | ResizeDirection::SouthEast => CursorIcon::ResizeNwSe,
+                ResizeDirection::NorthEast | ResizeDirection::SouthWest => CursorIcon::ResizeNeSw,
+                ResizeDirection::West | ResizeDirection::East => CursorIcon::ResizeHorizontal,
+                ResizeDirection::North | ResizeDirection::South => CursorIcon::ResizeVertical,
+            };
+            ctx.set_cursor_icon(cursor);
+            if pointer.primary_pressed() {
+                ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
+            }
         }
     }
 
@@ -382,5 +378,28 @@ impl Editor {
         if !self.error.is_empty() && self.tools.log.last() != Some(&self.error) {
             self.tools.log.push(self.error.clone())
         }
+    }
+}
+
+fn resize_direction(
+    pos: eframe::egui::Pos2,
+    rect: eframe::egui::Rect,
+    edge: f32,
+) -> Option<eframe::egui::ResizeDirection> {
+    use eframe::egui::ResizeDirection::*;
+    let west = pos.x <= rect.left() + edge;
+    let east = pos.x >= rect.right() - edge;
+    let north = pos.y <= rect.top() + edge;
+    let south = pos.y >= rect.bottom() - edge;
+    match (north, south, west, east) {
+        (true, _, true, _) => Some(NorthWest),
+        (true, _, _, true) => Some(NorthEast),
+        (_, true, true, _) => Some(SouthWest),
+        (_, true, _, true) => Some(SouthEast),
+        (true, _, _, _) => Some(North),
+        (_, true, _, _) => Some(South),
+        (_, _, true, _) => Some(West),
+        (_, _, _, true) => Some(East),
+        _ => None,
     }
 }

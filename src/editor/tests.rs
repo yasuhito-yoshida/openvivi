@@ -1,5 +1,28 @@
 use super::*;
 use std::fs;
+
+#[test]
+fn main_window_resize_hit_testing_covers_edges_and_corners() {
+    use eframe::egui::{Rect, ResizeDirection, pos2};
+    let rect = Rect::from_min_max(pos2(0., 0.), pos2(800., 600.));
+    let cases = [
+        (pos2(2., 300.), ResizeDirection::West),
+        (pos2(788., 300.), ResizeDirection::East),
+        (pos2(798., 300.), ResizeDirection::East),
+        (pos2(400., 2.), ResizeDirection::North),
+        (pos2(400., 598.), ResizeDirection::South),
+        (pos2(2., 2.), ResizeDirection::NorthWest),
+        (pos2(798., 2.), ResizeDirection::NorthEast),
+        (pos2(2., 598.), ResizeDirection::SouthWest),
+        (pos2(798., 598.), ResizeDirection::SouthEast),
+        (pos2(788., 588.), ResizeDirection::SouthEast),
+    ];
+    for (pos, expected) in cases {
+        assert_eq!(resize_direction(pos, rect, 14.), Some(expected));
+    }
+    assert_eq!(resize_direction(pos2(400., 300.), rect, 14.), None);
+}
+
 #[test]
 fn failed_open_preserves_edits() {
     let mut e = Editor::default();

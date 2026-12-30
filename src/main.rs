@@ -16,6 +16,7 @@ fn main() -> eframe::Result {
             viewport: ViewportBuilder::default()
                 .with_inner_size([1600., 880.])
                 .with_decorations(false)
+                .with_resizable(true)
                 .with_min_inner_size([360., 260.])
                 .with_icon(
                     eframe::icon_data::from_png_bytes(include_bytes!(

@@ -17,15 +17,15 @@
 | [editor.md](editor.md) | 文書管理、マルチタブ、読み書き、各機能の入口 |
 | [screen.md](screen.md) | メイン画面、ダイアログ、プレビュー、ペインの配置 |
 | [settings.md](settings.md) | 設定画面、項目・既定値・適用範囲、保存・取消、OS別設定ファイル。追加仕様・未実装 |
-| [title-bar.md](title-bar.md) | タイトルの文書名・バージョン・文字コード・改行形式、形式切替。追加仕様・未実装 |
+| [title-bar.md](title-bar.md) | 独自タイトルバーの基本表示・操作（実装済み）と、追加タイトル情報・読込／保存文字コード・文書形式（未実装） |
 | [typography.md](typography.md) | 全体共通の書体、ウェイト、役割別サイズ、フォント確認 |
 | [menu.md](menu.md) | メニューとコマンドの動作、キー、有効条件 |
 | [toolbar.md](toolbar.md) | T01～T35の原版図柄とT36以降の追加アイコン、配置、対応 |
 | [file-dialogs.md](file-dialogs.md) | ファイル一覧付きダイアログ、最近のファイル最大10件、ピン留め |
 | [vi-marks-ex.md](vi-marks-ex.md) | マーク登録・移動、exの管理と行アドレス拡張。仕様のみ・未実装 |
 | [vi-mode.md](vi-mode.md) | 挿入開始、検索、ex入力、範囲付き置換、互換範囲 |
-| [markdown-viewer.md](markdown-viewer.md) | Markdown表示、更新、フォーカス、リンク・画像 |
-| [codex-pane.md](codex-pane.md) | Codex・Claude Codeの共通ペイン、表示エリア、指示入力、接続・会話仕様 |
+| [markdown-viewer.md](markdown-viewer.md) | テキスト／Markdown／2ペインの表示モード、更新、フォーカス、リンク・画像、Codexとの幅連動 |
+| [codex-pane.md](codex-pane.md) | Codex専用右ペイン、共通接続、表示エリア、指示入力、接続・会話仕様 |
 
 ## 調査・原資料
 
