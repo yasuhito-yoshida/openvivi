@@ -60,7 +60,7 @@ OpenViViのCodexペインは、ユーザー提示のCodex画面画像を情報�
 
 共通基盤はエージェントごとの独立アダプターを持ち、UIでは同じ状態、会話、送信・停止、承認、変更一覧の契約を使う。初期プロバイダーはCodexとClaude Code。接続・認証・モデル・ツール権限の違いはアダプターの責務とし、利用者に明示する。CodexはローカルCodex App Serverを子プロセスとして起動し、stdioのJSONLでJSON-RPCを送受信する。Claude CodeはAnthropic公式の対応CLI/SDKインターフェースを使い、実装着手時に現行の公式仕様と利用条件を確認する。非公開APIやCLI画面のスクレイピングには依存しない。
 
-接続時にCodexの実行ファイル、バージョン、作業フォルダーを確認し、initialize / initialized後に会話を開始する。thread/start、thread/resume、turn/start、turn/interruptとサーバーの通知を、導入するバージョンのスキーマに合わせて扱う。モデルは利用可能な一覧から選び、名称を固定しない。
+接続時にCodexの実行ファイル、バージョン、作業フォルダーを確認し、initialize / initialized後に会話を開始する。Windowsではnpm導入の`codex.cmd`を`cmd.exe`経由で起動し、Ubuntuなどでは`codex`を直接起動する。thread/start、thread/resume、turn/start、turn/interruptとサーバーの通知を、導入するバージョンのスキーマに合わせて扱う。モデルは利用可能な一覧から選び、名称を固定しない。
 
 [公式App Server資料](https://learn.chatgpt.com/docs/app-server) と [公開実装のREADME](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md) を設計根拠とする。実装着手時に導入バージョンのスキーマと認証方式を再確認する。
 

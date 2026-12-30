@@ -30,10 +30,8 @@ pub(super) struct AgentPane {
 }
 impl AgentPane {
     fn connect(&mut self, ctx: &Context) {
-        let mut child = match Command::new("codex")
-            .arg("app-server")
-            .arg("--listen")
-            .arg("stdio://")
+        let mut command = codex_app_server_command();
+        let mut child = match command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -338,6 +336,31 @@ impl AgentPane {
                 .to_string();
             self.submit(&cwd);
         }
+    }
+}
+
+fn codex_app_server_command() -> Command {
+    #[cfg(windows)]
+    {
+        // npm installs Codex as codex.cmd on Windows. CreateProcess cannot launch
+        // command scripts directly, so route the shim through cmd.exe.
+        let mut command = Command::new("cmd.exe");
+        command.args([
+            "/d",
+            "/c",
+            "call",
+            "codex.cmd",
+            "app-server",
+            "--listen",
+            "stdio://",
+        ]);
+        command
+    }
+    #[cfg(not(windows))]
+    {
+        let mut command = Command::new("codex");
+        command.args(["app-server", "--listen", "stdio://"]);
+        command
     }
 }
 

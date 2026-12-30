@@ -61,6 +61,7 @@ TODO-001とTODO-002には未実装の拡張範囲が残ります。Codex接続�
 | VERIFY-001 | 印刷 | Windows / CUPSの送信処理とプレビューはあるが、物理プリンターへの出力は未確認 |
 | VERIFY-002 | IME | Codex欄はIMEイベントを処理するが、WSLg上の現在のUbuntuにはIBus/Fcitx/Mozcがなく変換できない。WSLgではWindows側IMEがLinux GUIへ直接届かない。Linux IME設定後の変換確認と、Windows・UbuntuネイティブでのIME実機確認が未完了 |
 | VERIFY-003 | フォントの代替 | 現在のWindowsフォントを利用するWSL環境ではフェイスと描画を確認済み。フォント未導入環境など、代替経路の実機確認は限定的 |
+| VERIFY-004 | Windows Codex CLI起動 | npmの`codex.cmd`を`cmd.exe`経由で起動する処理を追加。WindowsネイティブでCodex App Serverへ接続できることは未確認 |
 
 自動テストの成功を、これらの実機確認完了として扱いません。
 

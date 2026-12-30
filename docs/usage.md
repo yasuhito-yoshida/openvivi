@@ -67,7 +67,7 @@ Markdownプレビュー側にフォーカスがある場合、j/kは表示のス
 
 ## Codexペイン
 
-表示メニューの「Codexペイン」またはツールバーのCodexアイコンで右ペインを開閉します。接続はペイン内の「接続」ボタンから開始します。指示欄をクリックして日本語を含む指示を入力できます。Enterで改行し、Ctrl+Enterまたは「送信」で送信します。接続前でも入力内容を保持します。WSLg上ではWindows側のIMEはLinux GUIアプリに届かないため、Ubuntu側の日本語IME（IBus/Mozcなど）を設定してください。
+表示メニューの「Codexペイン」またはツールバーのCodexアイコンで右ペインを開閉します。接続はペイン内の「接続」ボタンから開始します。指示欄をクリックして日本語を含む指示を入力できます。Enterで改行し、Ctrl+Enterまたは「送信」で送信します。接続前でも入力内容を保持します。WindowsではCodex CLI（npm導入時は`codex.cmd`）をPATHから起動します。WSLg上ではWindows側のIMEはLinux GUIアプリに届かないため、Ubuntu側の日本語IME（IBus/Mozcなど）を設定してください。
 
 ## Vi検索とexコマンド
 
