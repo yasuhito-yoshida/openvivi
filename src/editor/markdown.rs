@@ -54,6 +54,19 @@ fn plain(nodes: &[Node]) -> String {
         })
         .collect()
 }
+
+pub(super) fn render_agent_markdown(ui: &mut Ui, text: &str) {
+    let nodes = parse(text);
+    let mut state = Markdown::default();
+    let mut renderer = Renderer {
+        state: &mut state,
+        base: None,
+        open: None,
+        notice: None,
+    };
+    renderer.blocks(ui, &nodes);
+}
+
 #[derive(Default)]
 pub struct Markdown {
     pub open: bool,

@@ -45,7 +45,7 @@ WindowsとUbuntuの両方でネイティブアプリとして動作すること�
 
 ## Markdownビューアー
 
-編集領域はテキスト表示を既定とし、Markdown1ペイン、テキスト＋Markdown2ペインへ切り替えられる。表示メニュー、T36/Ctrl+Shift+M、viの :md / :mdclose / :mdsplit を同じ表示モード状態へ接続する。タブごとのモードと本文状態を保持する。Codexはアプリ全体の独立した右端ペインとする。詳細は [Markdownビューアー仕様](markdown-viewer.md) と [エージェント共通ペイン仕様](codex-pane.md) を参照する。
+現行実装はテキスト表示とMarkdownプレビューの基本開閉を提供する。テキスト／Markdown／テキスト＋Markdownの3モード、M12/M13、`:mdsplit`、タブごとの表示モード保持は追加仕様で未実装。Codexはアプリ全体の独立した右端ペインとして開閉できるが、編集領域との幅連動・自動折りたたみは追加仕様で未実装。詳細は [Markdownビューアー仕様](markdown-viewer.md) と [エージェント共通ペイン仕様](codex-pane.md) を参照する。
 
 
 ## ファイル選択と最近使ったファイル
