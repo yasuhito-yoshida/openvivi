@@ -26,7 +26,7 @@ WindowsネイティブとUbuntuネイティブを基本対応とし、spec/platf
 - README.md は概要、最低限の起動・終了、文書リンクに限定する。操作説明を増やさない。
 - docs/README.md は利用者向け文書の入口、docs/usage.md は操作方法、docs/unimplemented.md は未実装・部分対応・制限・検証待ちを管理する。
 - spec/editor.md は文書管理とマルチタブ、spec/screen.md は配置とフォント、spec/menu.md は操作と有効条件を定義する。
-- spec/toolbar.md は T01～T35 の図柄と位置を定義する。ViVi 原版の推定と OpenViVi の決定済み動作を区別する。
+- spec/toolbar.md は T01～T35 の原版図柄と位置、およびOpenViVi独自に追加したT36以降の操作を定義する。ViVi 原版の推定と OpenViVi の決定済み動作を区別する。
 - .agents/skills/openvivi-dev/SKILL.md に開発の確認手順がある。仕様とコードに差がある場合は、依頼内容と該当仕様から期待動作を判断し、残る差を明記する。
 
 ## コードの責務
@@ -40,7 +40,7 @@ WindowsネイティブとUbuntuネイティブを基本対応とし、spec/platf
 | src/editor/tabs.rs | タブの生成、選択、終了、重複パス |
 | src/editor/commands.rs | 操作の共通処理、有効条件、マクロ |
 | src/editor/menu.rs | メニュー、キーボード操作、コマンドID |
-| src/editor/toolbar.rs | T01～T36のアイコン描画とコマンド呼び出し |
+| src/editor/toolbar.rs | T01以降のアイコン描画とコマンド呼び出し（現行T37まで） |
 | src/editor/markdown.rs | Markdown表示状態、更新、フォーカス、パネル |
 | src/editor/markdown/render.rs | Markdown描画、ローカル画像、リンク |
 | src/editor/edit.rs | 選択、整形、矩形操作、履歴 |
@@ -101,7 +101,7 @@ spec/ViVi_4.03.005_検索置換仕様書.mdを参照し、実測・資料・未�
 
 ## 実装指示待ちの追加仕様
 
-ダイアログの外形安定化はユーザーの指示によりBUG-DIALOG-001として修正済み。全体のフォントは今回のユーザー指示によりspec/typography.mdへ統合して実装済み。spec/codex-pane.md のCodex右ペインは別の実装指示までコードや依存を変更しない。Codexの起動・認証・接続もまだ行わない。これは今回のユーザー指示に基づく待機範囲であり、他の独立した依頼へ一律の承認待ちを追加しない。
+ダイアログの外形安定化はBUG-DIALOG-001として修正済み。全体フォントはspec/typography.mdへ統合して実装済み。Codex右ペインはユーザーの実装指示により、spec/codex-pane.mdの範囲で基本接続UI・新規指示・応答表示・中断を実装対象とする。未実装範囲は同仕様とdocs/unimplemented.mdで管理する。以前の「Codex起動・接続を行わない」という待機記述は失効。
 
 
 ## フォントの共通基準
@@ -111,4 +111,6 @@ spec/typography.mdとsrc/appearance.rsを基準にする。画面ごとにフォ
 
 ## 文書整備と実装指示
 
-操作説明はdocs/へ集約する。未実装一覧に設計や不具合を追加しただけでコード実装を始めない。今回の依頼は文書の整理のみであり、コード実装はユーザーの次の指示を待つ。今後、実装を指示された場合は対象仕様・受け入れ条件・検証結果を対応づけて進める。
+操作説明はdocs/へ集約する。未実装一覧に設計や不具合を追加しただけでコード実装を始めない。実装指示がある場合は対象仕様・受け入れ条件・検証結果を対応づけて進め、後続の明示指示で更新された待機範囲を優先する。
+
+メニュー仕様のM番号と内部コマンドIDは別の識別子である。Codexペインはメニュー項目M09、内部コマンドID 48として対応表を維持し、メニュー描画テストで項目が実際に表示されることを確認する。

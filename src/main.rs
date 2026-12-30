@@ -15,7 +15,14 @@ fn main() -> eframe::Result {
         eframe::NativeOptions {
             viewport: ViewportBuilder::default()
                 .with_inner_size([1600., 880.])
-                .with_min_inner_size([360., 260.]),
+                .with_decorations(false)
+                .with_min_inner_size([360., 260.])
+                .with_icon(
+                    eframe::icon_data::from_png_bytes(include_bytes!(
+                        "../assets/openvivi-icon.png"
+                    ))
+                    .expect("アプリアイコンを読み込めません"),
+                ),
             ..Default::default()
         },
         Box::new(move |cc| {

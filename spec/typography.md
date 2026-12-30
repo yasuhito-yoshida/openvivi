@@ -1,6 +1,6 @@
 # OpenViVi 全体フォント仕様
 
-本書をフォントの共通基準とする。screen.md、ui-layout.md、markdown-viewer.mdの書体・文字サイズ指定より優先する。UI-FONT-04は今回のユーザー指示により実装対象となった。Codex接続は引き続き設計のみ。
+本書をフォントの共通基準とする。screen.md、ui-layout.md、markdown-viewer.mdの書体・文字サイズ指定より優先する。UI-FONT-04とCodexペイン基本UIは実装済み。エージェント接続の拡張は未実装。
 
 ## FONT-01 書体とウェイト
 

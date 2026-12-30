@@ -15,6 +15,7 @@ mod vi;
 #[cfg(test)]
 mod vi_tests;
 use tabs::Tab;
+mod agent;
 mod dialog;
 mod input;
 #[cfg(test)]
@@ -54,6 +55,8 @@ pub(crate) struct Editor {
     closing: bool,
     icons: Option<eframe::egui::TextureHandle>,
     md_icon: Option<eframe::egui::TextureHandle>,
+    codex_icon: Option<eframe::egui::TextureHandle>,
+    agent: agent::AgentPane,
 }
 
 impl Default for Editor {
@@ -75,6 +78,8 @@ impl Default for Editor {
             closing: false,
             icons: None,
             md_icon: None,
+            codex_icon: None,
+            agent: Default::default(),
         }
     }
 }
@@ -219,8 +224,140 @@ impl eframe::App for Editor {
     }
 }
 impl Editor {
+    fn window_title(&self) -> String {
+        let tab = &self.tabs[self.active];
+        let name = tab
+            .doc
+            .path()
+            .and_then(|p| p.file_name())
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| {
+                if tab.id == 0 {
+                    "Untitled".into()
+                } else {
+                    format!("Untitled {}", tab.id)
+                }
+            });
+        format!("{name} - OpenViVi")
+    }
+
+    fn resize_edges(ctx: &Context) {
+        use eframe::egui::*;
+        let rect = ctx.input(|i| i.screen_rect());
+        let pointer = ctx.input(|i| i.pointer.clone());
+        let Some(pos) = pointer.interact_pos() else {
+            return;
+        };
+        if !pointer.primary_pressed() || ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
+            return;
+        }
+        let edge = 6.;
+        let west = pos.x <= rect.left() + edge;
+        let east = pos.x >= rect.right() - edge;
+        let north = pos.y <= rect.top() + edge;
+        let south = pos.y >= rect.bottom() - edge;
+        let direction = match (north, south, west, east) {
+            (true, _, true, _) => Some(ResizeDirection::NorthWest),
+            (true, _, _, true) => Some(ResizeDirection::NorthEast),
+            (_, true, true, _) => Some(ResizeDirection::SouthWest),
+            (_, true, _, true) => Some(ResizeDirection::SouthEast),
+            (true, _, _, _) => Some(ResizeDirection::North),
+            (_, true, _, _) => Some(ResizeDirection::South),
+            (_, _, true, _) => Some(ResizeDirection::West),
+            (_, _, _, true) => Some(ResizeDirection::East),
+            _ => None,
+        };
+        if let Some(direction) = direction {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
+        }
+    }
+
+    fn title_bar(&mut self, ctx: &Context) {
+        use eframe::egui::*;
+        TopBottomPanel::top("custom-title-bar")
+            .exact_height(48.)
+            .frame(Frame::NONE.fill(Color32::from_rgb(238, 238, 238)))
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    let icon_texture = ui.ctx().load_texture(
+                        "openvivi-title-icon",
+                        ColorImage::from_rgba_unmultiplied(
+                            [32, 32],
+                            &eframe::icon_data::from_png_bytes(include_bytes!(
+                                "../assets/openvivi-icon.png"
+                            ))
+                            .unwrap()
+                            .rgba,
+                        ),
+                        TextureOptions::LINEAR,
+                    );
+                    let icon = ui.add(Image::new((icon_texture.id(), vec2(28., 28.))));
+                    icon.on_hover_text("OpenViVi");
+                    let drag_space = ui.available_width() - 150.;
+                    let title = ui.add_sized(
+                        [drag_space.max(0.), 44.],
+                        Label::new(RichText::new(self.window_title()).size(22.)).truncate(),
+                    );
+                    if title.double_clicked() {
+                        let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+                        ui.ctx()
+                            .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+                    } else if title.drag_started() {
+                        ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+                    }
+                    if ui
+                        .add_sized([42., 42.], Button::new(RichText::new("—").size(24.)))
+                        .clicked()
+                    {
+                        ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true));
+                    }
+                    let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+                    if ui
+                        .add_sized(
+                            [42., 42.],
+                            Button::new(RichText::new(if maximized { "❐" } else { "□" }).size(22.)),
+                        )
+                        .clicked()
+                    {
+                        ui.ctx()
+                            .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+                    }
+                    if ui
+                        .add_sized(
+                            [48., 42.],
+                            Button::new(RichText::new("×").size(28.))
+                                .fill(Color32::from_rgb(220, 70, 70))
+                                .stroke(Stroke::NONE),
+                        )
+                        .clicked()
+                    {
+                        ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+                    }
+                });
+            });
+    }
+
     fn draw(&mut self, ctx: &Context) {
-        if self.vi.active() {
+        ctx.send_viewport_cmd(ViewportCommand::Title(self.window_title()));
+        Self::resize_edges(ctx);
+        self.title_bar(ctx);
+        self.agent.show(ctx, self.tabs[self.active].doc.path());
+        if self.agent.input_focused {
+            ctx.input_mut(|input| {
+                input.events.retain(|event| {
+                    !matches!(
+                        event,
+                        eframe::egui::Event::Text(_)
+                            | eframe::egui::Event::Paste(_)
+                            | eframe::egui::Event::Ime(_)
+                            | eframe::egui::Event::Cut
+                            | eframe::egui::Event::Copy
+                            | eframe::egui::Event::Key { .. }
+                    )
+                });
+            });
+        }
+        if self.vi.active() && !self.agent.input_focused {
             self.vi_line_events(ctx);
         }
         self.markdown_keys(ctx);
@@ -230,7 +367,8 @@ impl Editor {
         }
         self.toolbar(ctx);
         self.tab_bar(ctx);
-        if !self.blocked() && !self.tabs[self.active].markdown.focused {
+        if !self.blocked() && !self.tabs[self.active].markdown.focused && !self.agent.input_focused
+        {
             self.input_events(ctx)
         }
         self.vi_bar(ctx);

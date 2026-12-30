@@ -2,7 +2,7 @@ use super::Editor;
 use eframe::egui::*;
 use resvg::{tiny_skia, usvg};
 
-pub(super) const NAMES: [&str; 36] = [
+pub(super) const NAMES: [&str; 37] = [
     "新規作成",
     "開く",
     "保存",
@@ -39,8 +39,9 @@ pub(super) const NAMES: [&str; 36] = [
     "メッセージ",
     "バージョン情報",
     "Markdownプレビュー",
+    "Codexペイン",
 ];
-const BREAKS: [usize; 9] = [4, 9, 12, 14, 23, 26, 31, 33, 35];
+const BREAKS: [usize; 10] = [4, 9, 12, 14, 23, 26, 31, 33, 35, 36];
 
 fn start(i: usize) -> f32 {
     8. + 40. * i as f32 + 16. * BREAKS.iter().filter(|&&n| n <= i).count() as f32
@@ -98,6 +99,23 @@ impl Editor {
                 )
             })
             .id();
+        let codex = self
+            .codex_icon
+            .get_or_insert_with(|| {
+                let tree = usvg::Tree::from_str(
+                    include_str!("../../spec/codex-pane-icon.svg"),
+                    &Default::default(),
+                )
+                .expect("codex-pane-icon.svg");
+                let mut pix = tiny_skia::Pixmap::new(40, 40).unwrap();
+                resvg::render(&tree, tiny_skia::Transform::identity(), &mut pix.as_mut());
+                ctx.load_texture(
+                    "codex-pane-icon",
+                    ColorImage::from_rgba_premultiplied([40, 40], pix.data()),
+                    TextureOptions::LINEAR,
+                )
+            })
+            .id();
         let mut clicked = None;
         TopBottomPanel::top("tools")
             .frame(Frame::NONE.fill(Color32::from_gray(250)))
@@ -108,12 +126,20 @@ impl Editor {
                 }
                 let rect = ui.max_rect();
                 let width = rect.width();
-                let count = if width >= 1600. {
-                    36
+                let all_visible = width >= 1648.;
+                let count = if all_visible {
+                    37
                 } else {
-                    (0..36).take_while(|&i| start(i) + 88. <= width).count()
+                    (0..36)
+                        .take_while(|&i| start(i) + 40. <= width - 96.)
+                        .count()
                 };
-                let enabled = |i: usize| self.enabled(if i == 35 { 42 } else { i + 1 });
+                let command_id = |i: usize| match i {
+                    35 => 42,
+                    36 => 48,
+                    _ => i + 1,
+                };
+                let enabled = |i: usize| self.enabled(command_id(i));
                 let button =
                     |i| Rect::from_min_size(rect.min + vec2(start(i), 4.), Vec2::splat(40.));
                 for (i, name) in NAMES.iter().enumerate().take(count) {
@@ -134,7 +160,7 @@ impl Editor {
                     if resp.clicked() {
                         clicked = Some(i)
                     }
-                    if self.checked(if i == 35 { 42 } else { i + 1 }) || on && resp.hovered() {
+                    if self.checked(command_id(i)) || on && resp.hovered() {
                         ui.painter()
                             .rect_filled(r, 2., Color32::from_rgb(208, 230, 255));
                     }
@@ -143,9 +169,15 @@ impl Editor {
                         vec2(24. / 1600., 0.5),
                     );
                     ui.painter().image(
-                        if i == 35 { md } else { texture },
-                        if i == 35 { r } else { r.shrink(8.) },
                         if i == 35 {
+                            md
+                        } else if i == 36 {
+                            codex
+                        } else {
+                            texture
+                        },
+                        if i >= 35 { r } else { r.shrink(8.) },
+                        if i >= 35 {
                             Rect::from_min_max(Pos2::ZERO, pos2(1., 1.))
                         } else {
                             uv
@@ -156,7 +188,7 @@ impl Editor {
                             Color32::from_rgba_premultiplied(160, 160, 160, 160)
                         },
                     );
-                    let key = super::menu::shortcut(if i == 35 { 42 } else { i + 1 });
+                    let key = super::menu::shortcut(command_id(i));
                     resp.on_hover_text(format!(
                         "{name}  {key}{}",
                         if on {
@@ -166,16 +198,18 @@ impl Editor {
                         }
                     ));
                 }
-                if count < 36 {
+                if !all_visible {
                     let r = Rect::from_min_size(
-                        pos2(rect.right() - 48., rect.top() + 4.),
+                        pos2(rect.right() - 96., rect.top() + 4.),
                         Vec2::splat(40.),
                     );
                     ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
                         ui.spacing_mut().interact_size = vec2(40., 40.);
                         ui.menu_button("…", |ui| {
                             ScrollArea::vertical().max_height(330.).show(ui, |ui| {
-                                for (i, name) in NAMES.iter().enumerate().skip(count) {
+                                for (i, name) in
+                                    NAMES.iter().enumerate().skip(count).take(36 - count)
+                                {
                                     if ui.add_enabled(enabled(i), Button::new(*name)).clicked() {
                                         clicked = Some(i);
                                         ui.close_menu();
@@ -184,10 +218,56 @@ impl Editor {
                             });
                         });
                     });
+
+                    // Keep the Codex toggle visible at the end of the toolbar;
+                    // the overflow menu represents the preceding hidden items.
+                    let i = 36;
+                    let r = Rect::from_min_size(
+                        pos2(rect.right() - 48., rect.top() + 4.),
+                        Vec2::splat(40.),
+                    );
+                    if BREAKS.contains(&i) {
+                        ui.painter().vline(
+                            r.left() - 8.,
+                            r.y_range(),
+                            Stroke::new(1_f32, Color32::LIGHT_GRAY),
+                        );
+                    }
+                    let on = enabled(i);
+                    let resp = ui.interact(
+                        r,
+                        ui.id().with(i),
+                        if on { Sense::click() } else { Sense::hover() },
+                    );
+                    if resp.clicked() {
+                        clicked = Some(i);
+                    }
+                    if self.checked(command_id(i)) || on && resp.hovered() {
+                        ui.painter()
+                            .rect_filled(r, 2., Color32::from_rgb(208, 230, 255));
+                    }
+                    ui.painter().image(
+                        codex,
+                        r,
+                        Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
+                        if on {
+                            Color32::WHITE
+                        } else {
+                            Color32::from_rgba_premultiplied(160, 160, 160, 160)
+                        },
+                    );
+                    resp.on_hover_text("Codexペイン");
                 }
             });
         if let Some(i) = clicked {
-            self.command(ctx, if i == 35 { 42 } else { i + 1 })
+            self.command(
+                ctx,
+                match i {
+                    35 => 42,
+                    36 => 48,
+                    _ => i + 1,
+                },
+            )
         }
     }
 }

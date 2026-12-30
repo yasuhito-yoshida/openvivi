@@ -44,6 +44,7 @@ impl Editor {
                 .path()
                 .is_some_and(|path| self.recent.is_pinned(path)),
             42 => self.tabs[self.active].markdown.open,
+            48 => self.agent.open,
             13 => self.tools.recording,
             20 | 34 => self.tools.search.panel == id,
             24 => e.table,
@@ -64,6 +65,7 @@ impl Editor {
         }
         match id {
             42 => self.markdown_enabled(),
+            48 => true,
             24 if t.markdown.open => false,
             47 => t.doc.path().is_some(),
             45 | 46 => true,
@@ -197,6 +199,7 @@ impl Editor {
                 let open = !t.markdown.open;
                 let _ = self.set_markdown(open);
             }
+            48 => self.agent.open = !self.agent.open,
             47 => {
                 if let Some(path) = t.doc.path().map(std::path::PathBuf::from) {
                     self.toggle_file_pin(&path);

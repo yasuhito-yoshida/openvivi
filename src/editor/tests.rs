@@ -232,9 +232,9 @@ fn toolbar_and_menu_pointer_dispatch() {
             );
         }
     };
-    click(&mut e, 28., 51.);
+    click(&mut e, 28., 99.);
     assert_eq!(e.tabs.len(), 2);
-    click(&mut e, 34., 12.);
+    click(&mut e, 34., 60.);
     assert_eq!(e.tools.menu, Some(0));
     frame(&mut e, &ctx, vec![key(Key::Enter, Modifiers::NONE)]);
     assert_eq!(e.tabs.len(), 3);
@@ -439,14 +439,14 @@ fn markdown_toolbar_icon_and_view_menu() {
         let _ = ctx.run(
             RawInput {
                 events,
-                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1600., 800.))),
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1700., 800.))),
                 ..Default::default()
             },
             |ctx| e.draw(ctx),
         );
     };
     draw(&mut e, vec![]);
-    let pos = pos2(1572., 52.);
+    let pos = pos2(1572., 100.);
     for pressed in [true, false] {
         draw(
             &mut e,
@@ -467,6 +467,136 @@ fn markdown_toolbar_icon_and_view_menu() {
     // The table command is disabled during Markdown display, so the preview is selected.
     draw(&mut e, vec![key(Key::Enter, Modifiers::NONE)]);
     assert!(!e.tabs[0].markdown.open);
+}
+
+#[test]
+fn codex_toolbar_icon_toggles_pane() {
+    use eframe::egui::PointerButton;
+    assert_eq!(super::toolbar::NAMES[36], "Codexペイン");
+    let ctx = Context::default();
+    let mut e = Editor::default();
+    let draw = |e: &mut Editor, events| {
+        let _ = ctx.run(
+            RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1200., 800.))),
+                ..Default::default()
+            },
+            |ctx| e.toolbar(ctx),
+        );
+    };
+    draw(&mut e, vec![]);
+    let pos = pos2(1172., 24.);
+    for pressed in [true, false] {
+        draw(
+            &mut e,
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+    }
+    assert!(e.agent.open);
+}
+
+#[test]
+fn view_menu_displays_codex_pane_command() {
+    let ctx = Context::default();
+    let mut e = Editor::default();
+    let _ = ctx.run(
+        RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1000., 700.))),
+            events: vec![key(Key::V, Modifiers::ALT)],
+            ..Default::default()
+        },
+        |ctx| e.menu_bar(ctx),
+    );
+    assert!(e.tools.menu.is_some());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1000., 700.))),
+            ..Default::default()
+        },
+        |ctx| e.menu_bar(ctx),
+    );
+    assert!(
+        output.shapes.iter().any(|shape| match &shape.shape {
+            eframe::egui::epaint::Shape::Text(text) => {
+                text.galley.job.text.contains("Codexペイン")
+            }
+            _ => false,
+        }),
+        "menu {:?}, labels {:?}",
+        e.tools.menu,
+        output
+            .shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                eframe::egui::epaint::Shape::Text(text) => Some(text.galley.job.text.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn codex_instruction_focus_keeps_text_out_of_document() {
+    let ctx = Context::default();
+    let mut e = Editor::default();
+    e.agent.open = true;
+    let frame = |e: &mut Editor, events| {
+        ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1100., 760.))),
+                events,
+                ..Default::default()
+            },
+            |ctx| e.draw(ctx),
+        )
+    };
+    let _ = frame(&mut e, vec![]);
+    let pos = e.agent.input_rect.unwrap().center();
+    let _ = frame(
+        &mut e,
+        vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: eframe::egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    let _ = frame(
+        &mut e,
+        vec![Event::PointerButton {
+            pos,
+            button: eframe::egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(e.agent.input_focused);
+    let _ = frame(
+        &mut e,
+        vec![
+            Event::Ime(eframe::egui::ImeEvent::Enabled),
+            Event::Ime(eframe::egui::ImeEvent::Preedit("kanji".into())),
+            Event::Ime(eframe::egui::ImeEvent::Commit("漢字".into())),
+        ],
+    );
+    assert_eq!(
+        e.agent.input, "漢字",
+        "focused={}, doc={:?}",
+        e.agent.input_focused, e.tabs[e.active].doc.text
+    );
+    assert!(e.tabs[e.active].doc.text.is_empty());
 }
 
 #[test]
@@ -757,4 +887,16 @@ fn recent_submenu_mouse_and_drawn_entries() {
     let _ = draw(&mut e, vec![key(Key::Space, Modifiers::NONE)]);
     assert!(e.recent.is_pinned(&file));
     fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn window_title_uses_active_document_name_and_product() {
+    let mut e = Editor::default();
+    assert_eq!(e.window_title(), "Untitled - OpenViVi");
+    e.tabs[e.active]
+        .doc
+        .set_test_path(PathBuf::from("日本語.txt"));
+    assert_eq!(e.window_title(), "日本語.txt - OpenViVi");
+    e.add(Document::default());
+    assert_eq!(e.window_title(), "Untitled 1 - OpenViVi");
 }

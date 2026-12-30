@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+<title>T37 Codexペイン</title>
+<rect width="40" height="40" rx="3" fill="none"/>
+<g transform="translate(8 8)" stroke="#253547" stroke-width="1.6" stroke-linejoin="round">
+  <rect x="1" y="1" width="22" height="22" rx="1" fill="white"/>
+  <path d="M5 5h7M5 9h7M5 13h4" fill="none"/>
+  <path d="M13 16h8v5h-5l-3 2z" fill="white"/>
+</g>
+</svg>

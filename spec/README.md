@@ -20,12 +20,12 @@
 | [title-bar.md](title-bar.md) | タイトルの文書名・バージョン・文字コード・改行形式、形式切替。追加仕様・未実装 |
 | [typography.md](typography.md) | 全体共通の書体、ウェイト、役割別サイズ、フォント確認 |
 | [menu.md](menu.md) | メニューとコマンドの動作、キー、有効条件 |
-| [toolbar.md](toolbar.md) | T01～T36のアイコン、配置、原版との対応 |
+| [toolbar.md](toolbar.md) | T01～T35の原版図柄とT36以降の追加アイコン、配置、対応 |
 | [file-dialogs.md](file-dialogs.md) | ファイル一覧付きダイアログ、最近のファイル最大10件、ピン留め |
 | [vi-marks-ex.md](vi-marks-ex.md) | マーク登録・移動、exの管理と行アドレス拡張。仕様のみ・未実装 |
 | [vi-mode.md](vi-mode.md) | 挿入開始、検索、ex入力、範囲付き置換、互換範囲 |
 | [markdown-viewer.md](markdown-viewer.md) | Markdown表示、更新、フォーカス、リンク・画像 |
-| [codex-pane.md](codex-pane.md) | Codex右ペインの接続・会話・文書連携の設計 |
+| [codex-pane.md](codex-pane.md) | Codex・Claude Codeの共通ペイン、表示エリア、指示入力、接続・会話仕様 |
 
 ## 調査・原資料
 
@@ -40,7 +40,7 @@
 ## 実装状況の読み方
 
 - ファイル選択、履歴、Vi/exの基本操作、Markdown表示、フォント統一、ダイアログ安定化は実装済みです。対応範囲と制約は各仕様を確認してください。
-- **Codex右ペインは設計のみです。** ユーザーの実装指示までコード追加・接続を行いません。
+- **Codex右ペインは基本接続UIを実装済みです。** 会話履歴、添付、差分・承認、Claude Codeアダプターなどの残りは各仕様と未実装一覧を参照してください。
 - ViViScript全体やViVi/Vimの完全互換は対象にしていません。式置換やローマ字検索の対応範囲はvi-mode.mdに記載しています。
 - 実装済みと、全OS・IME・プリンターなどでの実機検証済みは別に扱います。
 

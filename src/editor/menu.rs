@@ -12,7 +12,7 @@ const GROUPS: [(&str, Key, &[usize]); 6] = [
         &[8, 9, 5, 6, 7, 38, 25, 26, 10, 11, 12, 28, 29, 30, 31, 27],
     ),
     ("検索(S)", Key::S, &[15, 16, 17, 18, 19, 20, 21, 22, 23]),
-    ("表示(V)", Key::V, &[24, 42, 34]),
+    ("表示(V)", Key::V, &[24, 42, 34, 48]),
     ("マクロ(M)", Key::M, &[13, 14]),
     ("ヘルプ(H)", Key::H, &[35]),
 ];
@@ -58,6 +58,9 @@ fn label(id: usize) -> &'static str {
     }
     if id == 42 {
         return "Markdownプレビュー";
+    }
+    if id == 48 {
+        return "Codexペイン";
     }
     if id == 44 {
         return "履歴を消去";
@@ -205,7 +208,7 @@ impl Editor {
                     }
                 }
                 self.tools.block = true;
-            } else {
+            } else if !self.agent.input_focused {
                 self.shortcuts(ctx)
             }
         }
@@ -381,5 +384,5 @@ fn menus_cover_every_command() {
         .flat_map(|g| g.2.iter().copied())
         .collect::<Vec<_>>();
     ids.sort();
-    assert_eq!(ids, (1..=42).chain([45, 46, 47]).collect::<Vec<_>>());
+    assert_eq!(ids, (1..=42).chain([45, 46, 47, 48]).collect::<Vec<_>>());
 }

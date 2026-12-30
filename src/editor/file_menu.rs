@@ -137,17 +137,31 @@ impl Editor {
                                         .parent()
                                         .map(|p| p.display().to_string())
                                         .unwrap_or_default();
-                                    let label = format!("{}  {} — {}", index + 1, name, parent);
-                                    let size = vec2(
-                                        ui.available_width(),
-                                        crate::appearance::row_height(ctx),
-                                    );
                                     let selected = index == self.tools.file_list_index;
+                                    let row_height = crate::appearance::row_height(ctx);
                                     let r = ui
-                                        .add_sized(
-                                            size,
-                                            Button::new(label).truncate().selected(selected),
+                                        .allocate_ui_with_layout(
+                                            vec2(ui.available_width(), row_height),
+                                            Layout::left_to_right(Align::Center),
+                                            |ui| {
+                                                let response = ui.add_sized(
+                                                    vec2(ui.available_width(), row_height),
+                                                    Button::new("").truncate().selected(selected),
+                                                );
+                                                let text_rect = response.rect.shrink2(vec2(8., 0.));
+                                                ui.painter().with_clip_rect(text_rect).text(
+                                                    text_rect.left_center(),
+                                                    Align2::LEFT_CENTER,
+                                                    format!("{}  {} — {}", index + 1, name, parent),
+                                                    FontId::proportional(
+                                                        crate::appearance::ui_size(ctx),
+                                                    ),
+                                                    ui.visuals().text_color(),
+                                                );
+                                                response
+                                            },
                                         )
+                                        .inner
                                         .on_hover_text(path.display().to_string());
                                     if r.clicked() {
                                         command = Some(if list == FileList::Recent {

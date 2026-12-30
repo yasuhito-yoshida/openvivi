@@ -7,7 +7,7 @@ use std::{
 pub(crate) struct Document {
     pub text: String,
     saved: String,
-    crlf: bool,
+    pub crlf: bool,
     saved_crlf: bool,
     path: Option<PathBuf>,
 }
@@ -15,7 +15,7 @@ pub(crate) struct Document {
 impl Document {
     pub fn load(path: &Path) -> io::Result<Self> {
         let raw = fs::read_to_string(path)?;
-        let crlf = raw.contains("\r\n");
+        let crlf = raw.contains("\r\n") || (!raw.contains("\n") && cfg!(windows));
         let text = raw.replace("\r\n", "\n");
         Ok(Self {
             saved: text.clone(),
@@ -36,6 +36,10 @@ impl Document {
         self.path = Some(path);
         self.saved.clone_from(&self.text);
         Ok(())
+    }
+    #[cfg(test)]
+    pub fn set_test_path(&mut self, path: PathBuf) {
+        self.path = Some(path);
     }
     pub fn set_crlf(&mut self, value: bool) {
         self.crlf = value;
