@@ -1,10 +1,10 @@
 # OpenViVi
 
-Rust と eframe/egui で開発する、ViVi風のマルチタブGUIテキストエディタです。WindowsとUbuntuの両方でネイティブ動作することを基本仕様としています。対応確認状況は [プラットフォーム仕様](spec/platforms.md) を参照してください。
+Rust と eframe/egui で開発する、ViVi風のマルチタブGUIテキストエディタです。Markdown表示と基本的なCodex右ペインを備えます。WindowsとUbuntuのネイティブ動作を基本仕様としています。機能の対応範囲とプラットフォームの確認状況は [未実装項目一覧](docs/unimplemented.md) と [プラットフォーム仕様](spec/platforms.md) を参照してください。
 
 ## 起動
 
-Rust安定版とGUI環境を用意し、プロジェクト直下で実行します。LinuxはX11、WSLはWSLgを使用します。
+Rust安定版とGUI環境を用意し、プロジェクト直下で実行します。LinuxのGUI環境またはWSLgを使用します。
 
 ```sh
 cargo run
