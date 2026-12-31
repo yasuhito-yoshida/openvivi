@@ -1,6 +1,6 @@
 # 基本仕様・対応プラットフォーム
 
-WindowsネイティブアプリとUbuntuネイティブアプリの両方として動作することをOpenViViの基本要件とする。これは要求仕様であり、両OSでの検証完了を宣言するものではない。今回は仕様追加のみで、コード実装はユーザーの指示を待つ。
+WindowsネイティブアプリとUbuntuネイティブアプリの両方として動作することをOpenViViの基本要件とする。これは要求仕様であり、両OSでの検証完了を宣言するものではない。
 
 ## PLATFORM-01 ネイティブ動作
 
@@ -77,6 +77,20 @@ Codexペインは実装中。Codex CLIがない場合も両OSの通常編集を�
 | PLATFORM-A06 | 書体の代替、表示倍率、ダイアログの幅・位置を確認する |
 | PLATFORM-A07 | 印刷先なしの案内と、設定済み環境でのプレビュー・出力を確認する |
 | PLATFORM-A08 | Windows・Ubuntuでウィンドウ端と角のドラッグによるリサイズ、および最小サイズ制限を確認する |
+
+## PLATFORM-06 Ubuntu向けインストールパッケージ
+
+`packaging/deb/build.sh` はUbuntu上でホストCPU向けReleaseバイナリをビルドし、アプリ本体、デスクトップ項目、アイコンを含む `.deb` を `dist/` に生成する。生成したパッケージは `sudo apt install ./dist/<生成したパッケージ名>.deb` でインストールする。APTが宣言済み依存を取得する。
+
+実行時依存は `xdg-desktop-portal`、`xdg-desktop-portal-gnome`、OpenGLとキーボード処理のランタイムである `libgl1` と `libxkbcommon0`。CargoのRustクレートはアプリのビルド成果物へリンクされ、UbuntuのAPT依存にはしない。パッケージは生成したUbuntuのアーキテクチャ用であり、異なるOSやCPU向けのクロスコンパイル成果物ではない。
+
+ビルドにはRust安定版、Cargo、`dpkg-deb` が必要。GUI表示にはUbuntuデスクトップまたはWSLgが必要であり、WSLgのGNOMEピッカーはポータルサービスのユーザーセッションでの起動も要する。生成物は通常のAPTリポジトリへ公開せず、ローカル `.deb` として配布する。
+
+| ID | 条件 |
+| --- | --- |
+| PLATFORM-PKG-01 | Ubuntu向けパッケージ生成で実行ファイル、デスクトップ項目、アイコンを含む `.deb` を作り、パッケージ情報とファイル配置を確認する |
+| PLATFORM-PKG-02 | `.deb` の依存関係により、Ubuntu/WSLgでXDG Desktop PortalとGNOMEバックエンドがAPTから導入される |
+| PLATFORM-PKG-03 | ローカル `.deb` をAPTでインストール後、アプリ一覧と端末から起動でき、開く・別名保存でGNOMEファイルピッカーが表示される |
 
 ## 現在の確認状況
 

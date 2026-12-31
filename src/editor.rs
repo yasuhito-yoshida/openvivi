@@ -157,7 +157,7 @@ impl Editor {
     }
     fn ask(&mut self, action: Action) {
         #[cfg(windows)]
-        if matches!(action, Action::Open | Action::SaveAs) {
+        if !cfg!(test) && matches!(action, Action::Open | Action::SaveAs) {
             let doc = &self.tabs[self.active].doc;
             let initial = doc
                 .path()
@@ -185,7 +185,7 @@ impl Editor {
             return;
         }
         #[cfg(target_os = "linux")]
-        if matches!(action, Action::Open | Action::SaveAs) {
+        if !cfg!(test) && matches!(action, Action::Open | Action::SaveAs) {
             let doc = &self.tabs[self.active].doc;
             let initial = doc
                 .path()

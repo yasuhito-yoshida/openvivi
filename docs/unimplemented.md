@@ -35,6 +35,8 @@ TODO-001とTODO-002には未実装の拡張範囲が残ります。Codex接続�
 | PLATFORM-GAP-001 | Windowsネイティブ | Windows用のビルド・テスト・GUI・IMEなどの受け入れ確認が未完了。WSLでの成功では代替しない |
 | PLATFORM-GAP-002 | Ubuntuネイティブ | WindowsやWindowsフォントに依存しないUbuntuデスクトップでの確認が未完了。X11、Waylandセッションでの起動経路、フォント、クリップボード、印刷を確認する |
 
+Ubuntu向けのローカル `.deb` 生成とAPT依存宣言は実装済み。Ubuntu/WSLgでのAPTによる新規インストール、アプリ一覧からの起動、ポータル依存の自動導入は未検証。手順は[操作ガイド](usage.md#ubuntuへインストール)、条件は[PLATFORM-06](../spec/platforms.md#platform-06-ubuntu向けインストールパッケージ)を参照してください。
+
 [対応プラットフォーム仕様](../spec/platforms.md) を基本要件とし、差が見つかった場合にコード対応を行います。現時点で具体的なビルド不具合を確認したという意味ではありません。実装・環境整備はユーザーの指示を待ちます。
 
 ## 現在の対応範囲・未提供機能

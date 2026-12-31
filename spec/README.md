@@ -21,7 +21,7 @@
 | [typography.md](typography.md) | 全体共通の書体、ウェイト、役割別サイズ、フォント確認 |
 | [menu.md](menu.md) | メニューとコマンドの動作、キー、有効条件 |
 | [toolbar.md](toolbar.md) | T01～T35の原版図柄とT36以降の追加アイコン、配置、対応 |
-| [file-dialogs.md](file-dialogs.md) | ファイル一覧付きダイアログ、最近のファイル最大10件、ピン留め |
+| [file-dialogs.md](file-dialogs.md) | OS標準ファイルピッカー、最近のファイル最大10件、ピン留め |
 | [vi-marks-ex.md](vi-marks-ex.md) | マーク登録・移動、exの管理と行アドレス拡張。仕様のみ・未実装 |
 | [vi-mode.md](vi-mode.md) | 挿入開始、検索、ex入力、範囲付き置換、互換範囲 |
 | [markdown-viewer.md](markdown-viewer.md) | テキスト／Markdown／2ペインの表示モード、更新、フォーカス、リンク・画像、Codexとの幅連動 |

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenViVi
+Comment=ViVi-style multi-tab text editor
+Exec=openvivi %F
+Icon=openvivi
+Terminal=false
+Categories=Utility;TextEditor;
+StartupNotify=true
