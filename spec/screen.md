@@ -87,7 +87,7 @@ MS ゴシックの標準表示では半角幅は約 15、行高は約 30。実�
 
 ## S02 ファイルを開く・別名保存
 
-フォルダー・ファイル一覧付きダイアログを表示する。横方向の拡大・位置変動への追加改修は [DIALOG-STABLE要件](ui-layout.md) に従い、BUG-DIALOG-001を修正済み。[詳細仕様と受け入れ条件](file-dialogs.md) を基準とする。
+WindowsではOS標準ダイアログ、UbuntuではXDG Desktop Portal経由のデスクトップ標準ファイルピッカーを表示する。[詳細仕様と受け入れ条件](file-dialogs.md) を基準とする。アプリ内の確認・検索などのダイアログ安定化は [DIALOG-STABLE要件](ui-layout.md) に従う。
 
 ![ファイルを開くダイアログ](file-dialog.png)
 

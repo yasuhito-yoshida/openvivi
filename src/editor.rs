@@ -184,6 +184,41 @@ impl Editor {
             }
             return;
         }
+        #[cfg(target_os = "linux")]
+        if matches!(action, Action::Open | Action::SaveAs) {
+            let doc = &self.tabs[self.active].doc;
+            let initial = doc
+                .path()
+                .and_then(|p| p.parent())
+                .filter(|p| p.is_dir())
+                .map(PathBuf::from)
+                .or_else(|| self.recent.directory.clone().filter(|p| p.is_dir()))
+                .or_else(|| std::env::current_dir().ok());
+            let mut picker = rfd::FileDialog::new();
+            if let Some(directory) = initial {
+                picker = picker.set_directory(directory);
+            }
+            picker = picker
+                .add_filter("すべてのファイル", &["*"])
+                .add_filter("テキスト", &["txt"])
+                .add_filter("Markdown", &["md", "markdown"]);
+            let selected = if action == Action::Open {
+                picker.pick_file()
+            } else {
+                if let Some(name) = doc.path().and_then(|p| p.file_name()) {
+                    picker = picker.set_file_name(name.to_string_lossy());
+                }
+                picker.save_file()
+            };
+            if let Some(path) = selected {
+                if action == Action::Open {
+                    self.open(path);
+                } else {
+                    self.write(path);
+                }
+            }
+            return;
+        }
         self.input.clear();
         self.error.clear();
         if matches!(action, Action::Open | Action::SaveAs) {

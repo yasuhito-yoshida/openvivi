@@ -97,7 +97,7 @@ CRLF / LFは保存時に保持します。:set ff=dos / :set ff=unix で変更�
 
 「現在のファイルをピン留め／解除」でも登録できます。無題の場合は先に保存してください。ピン留めは再起動後も残り、「履歴を消去」でも消えません。解除は星ボタン、Space、ピン留め一覧のDeleteで行い、実ファイルは削除しません。
 
-履歴とピン留めはWindowsではAPPDATA、Linux/WSLではXDG_CONFIG_HOMEまたは ~/.config の下の OpenViVi/recent-files.json に保存します。[一覧付きダイアログと履歴の仕様](../spec/file-dialogs.md) を参照してください。
+開く・別名保存はWindowsではWindows標準ダイアログ、Ubuntu/WSLではLinuxデスクトップの標準ファイルピッカーを使います。GNOMEではGNOMEのファイル選択画面が表示されます。履歴とピン留めはWindowsではAPPDATA、Linux/WSLではXDG_CONFIG_HOMEまたは ~/.config の下の OpenViVi/recent-files.json に保存します。[ファイル選択と履歴の仕様](../spec/file-dialogs.md) を参照してください。
 
 ## フォントと印刷
 
