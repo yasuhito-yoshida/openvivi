@@ -92,6 +92,20 @@ Codexペインは実装中。Codex CLIがない場合も両OSの通常編集を�
 | PLATFORM-PKG-02 | `.deb` の依存関係により、Ubuntu/WSLgでXDG Desktop PortalとGNOMEバックエンドがAPTから導入される |
 | PLATFORM-PKG-03 | ローカル `.deb` をAPTでインストール後、アプリ一覧と端末から起動でき、開く・別名保存でGNOMEファイルピッカーが表示される |
 
+## PLATFORM-07 Windows向けインストーラー
+
+`packaging/windows/build.ps1` は Windows ネイティブ環境でホスト向けReleaseバイナリをビルドし、Inno Setupを使って `dist/` に x64 セットアップ EXE を生成する。Rust安定版と Inno Setup 6 が必要。RustのWindows MSVCターゲットを使用するため、初回ビルドではVisual StudioのC++ビルドツールが必要になる場合がある。
+
+インストールは利用者単位で、既定の配置先は `%LOCALAPPDATA%\Programs\OpenViVi`。スタートメニューのOpenViVi項目とアンインストール項目を作る。デスクトップショートカットは任意。アンインストールではインストール先のアプリファイルを削除する。文書、最近のファイル、利用者設定はインストール先外にあり、削除しない。インストーラーはWindowsネイティブで実行し、WSLを要求しない。
+
+生成物はローカル配布用で、署名や公開配布を含まない。対象は x86_64 Windows のみ。最低Windows版とWindowsネイティブでの実機動作は別途確認する。
+
+| ID | 条件 |
+| --- | --- |
+| PLATFORM-WIN-PKG-01 | Windowsネイティブでビルドスクリプトを実行し、実行ファイルを含むセットアップ EXE を `dist/` に生成する |
+| PLATFORM-WIN-PKG-02 | セットアップからユーザー単位でインストールし、スタートメニューまたは任意のデスクトップ項目から起動できる |
+| PLATFORM-WIN-PKG-03 | アンインストール後にアプリファイルとショートカットを削除し、利用者文書・設定を保持する |
+
 ## 現在の確認状況
 
 主にUbuntu 24.04のWSL環境で開発・自動テスト・GUI確認を実施している。WindowsネイティブとWindowsに依存しないUbuntuデスクトップでの受け入れ確認は未完了。差は [未実装・検証待ち一覧](../docs/unimplemented.md) に記録する。
