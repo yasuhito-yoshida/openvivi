@@ -7,6 +7,68 @@ pub(super) enum Mode {
     Normal,
 }
 
+/// Track one TextEdit's composition, independently of the OS notification order.
+#[derive(Default)]
+pub(super) struct Composition {
+    active: bool,
+    preedit: bool,
+}
+
+impl Composition {
+    /// Returns whether this batch belongs to IME input.
+    pub(super) fn filter(&mut self, events: &mut Vec<Event>) -> bool {
+        let mut composing = self.active;
+        let mut cancel = None;
+        for (index, event) in events.iter().enumerate() {
+            match event {
+                Event::Ime(ImeEvent::Enabled) => self.active = true,
+                Event::Ime(ImeEvent::Preedit(text)) => {
+                    self.active = true;
+                    self.preedit = !text.is_empty();
+                }
+                Event::Ime(ImeEvent::Commit(_)) => {
+                    // Windows may send Disabled immediately before Commit.
+                    cancel = None;
+                    *self = Self::default();
+                }
+                Event::Ime(ImeEvent::Disabled) => {
+                    if !self.active {
+                        continue;
+                    }
+                    if self.preedit {
+                        cancel = Some(index);
+                    }
+                    *self = Self::default();
+                }
+                // A new selection must never be deleted by a late Disabled.
+                Event::PointerButton { pressed: true, .. } | Event::WindowFocused(false) => {
+                    *self = Self::default();
+                    continue;
+                }
+                _ => continue,
+            }
+            composing = true;
+        }
+        if let Some(index) = cancel {
+            // egui clears the selected preedit on empty Preedit, not Disabled.
+            events.insert(index, Event::Ime(ImeEvent::Preedit(String::new())));
+        }
+        if composing {
+            events.retain(|e| {
+                !matches!(
+                    e,
+                    Event::Key {
+                        key: Key::Enter,
+                        pressed: true,
+                        ..
+                    }
+                )
+            });
+        }
+        composing
+    }
+}
+
 pub fn prev(s: &str, p: usize) -> usize {
     s[..p].char_indices().next_back().map_or(0, |x| x.0)
 }
@@ -186,7 +248,13 @@ impl Editor {
             self.vi_line_events(ctx);
             return;
         }
-        let events = ctx.input_mut(|i| std::mem::take(&mut i.events));
+        let mut events = ctx.input_mut(|i| std::mem::take(&mut i.events));
+        let tab = &mut self.tabs[self.active];
+        if tab.mode == Mode::Insert && !tab.locked() {
+            tab.ime.filter(&mut events);
+        } else {
+            tab.ime = Default::default();
+        }
         let mut output = vec![];
         let mut suppress_colon = false;
         for event in events {

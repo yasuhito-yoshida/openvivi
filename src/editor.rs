@@ -17,11 +17,13 @@ mod vi_tests;
 use tabs::Tab;
 mod agent;
 mod dialog;
+mod ime_trace;
 mod input;
 #[cfg(test)]
 mod tests;
 mod toolbar;
 mod ui;
+mod windows_dialog;
 use crate::document::Document;
 use eframe::egui::{Context, ViewportCommand};
 use input::Mode;
@@ -154,6 +156,34 @@ impl Editor {
         self.error.clear();
     }
     fn ask(&mut self, action: Action) {
+        #[cfg(windows)]
+        if matches!(action, Action::Open | Action::SaveAs) {
+            let doc = &self.tabs[self.active].doc;
+            let initial = doc
+                .path()
+                .and_then(|p| p.parent())
+                .filter(|p| p.is_dir())
+                .map(PathBuf::from)
+                .or_else(|| self.recent.directory.clone().filter(|p| p.is_dir()))
+                .or_else(|| std::env::current_dir().ok());
+            let selected = if action == Action::Open {
+                windows_dialog::open(initial)
+            } else {
+                windows_dialog::save(
+                    initial,
+                    doc.path()
+                        .and_then(|p| p.file_name())
+                        .and_then(|n| n.to_str()),
+                )
+            };
+            match selected {
+                Ok(Some(path)) if action == Action::Open => self.open(path),
+                Ok(Some(path)) => self.write(path),
+                Ok(None) => {}
+                Err(error) => self.error = error,
+            }
+            return;
+        }
         self.input.clear();
         self.error.clear();
         if matches!(action, Action::Open | Action::SaveAs) {
@@ -334,10 +364,11 @@ impl Editor {
     }
 
     fn draw(&mut self, ctx: &Context) {
+        self.ime_trace_start(ctx);
         ctx.send_viewport_cmd(ViewportCommand::Title(self.window_title()));
         Self::resize_edges(ctx);
         self.title_bar(ctx);
-        self.agent.show(ctx, self.tabs[self.active].doc.path());
+        self.agent.show(ctx, &mut self.tabs[self.active]);
         if self.agent.input_focused {
             ctx.input_mut(|input| {
                 input.events.retain(|event| {
@@ -366,6 +397,8 @@ impl Editor {
         if !self.blocked() && !self.tabs[self.active].markdown.focused && !self.agent.input_focused
         {
             self.input_events(ctx)
+        } else {
+            self.tabs[self.active].ime = Default::default();
         }
         self.vi_bar(ctx);
         self.status(ctx);
@@ -375,6 +408,7 @@ impl Editor {
         }
         let _ = self.show_dialog(ctx);
         self.tools_window(ctx);
+        self.ime_trace_end(ctx);
         if !self.error.is_empty() && self.tools.log.last() != Some(&self.error) {
             self.tools.log.push(self.error.clone())
         }

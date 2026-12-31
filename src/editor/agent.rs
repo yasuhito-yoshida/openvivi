@@ -1,3 +1,4 @@
+mod reflect;
 use eframe::egui::*;
 use std::{
     collections::HashMap,
@@ -102,9 +103,14 @@ pub(super) struct AgentPane {
     status: String,
     pub(super) input: String,
     pub(super) input_focused: bool,
+    ime: super::input::Composition,
+    pending_ime_trigger: Option<(String, Instant)>,
     #[cfg(test)]
     pub(super) input_rect: Option<Rect>,
+    #[cfg(test)]
+    close_rect: Option<Rect>,
     messages: Vec<ChatMessage>,
+    answer: Option<reflect::Answer>,
     child: Option<Child>,
     stdin: Option<ChildStdin>,
     rx: Option<mpsc::Receiver<Event>>,
@@ -121,6 +127,22 @@ pub(super) struct AgentPane {
 }
 
 impl AgentPane {
+    /// Shared presentation lifecycle for any provider hosted by this pane.
+    pub(super) fn close_view(&mut self) {
+        self.open = false;
+        self.input_focused = false;
+        self.ime = Default::default();
+        self.pending_ime_trigger = None;
+    }
+
+    pub(super) fn toggle_view(&mut self) {
+        if self.open {
+            self.close_view();
+        } else {
+            self.open = true;
+        }
+    }
+
     fn add_message(&mut self, role: MessageRole, text: impl Into<String>) {
         self.messages.push(ChatMessage {
             role,
@@ -568,6 +590,7 @@ impl AgentPane {
                     .and_then(|v| v.as_str())
                     .or_else(|| result.get("turnId").and_then(|v| v.as_str()));
                 if let Some(turn_id) = turn_id {
+                    self.answer = None;
                     self.current_turn_id = Some(turn_id.to_owned());
                     self.add_message(MessageRole::User, prompt);
                     self.add_message(MessageRole::Assistant, String::new());
@@ -650,7 +673,11 @@ impl AgentPane {
                     self.status = self.turn_state.label().into();
                 }
             }
-            "item/agentMessage/delta" => {
+            "item/agentMessage/delta" | "item/completed" => {
+                self.track_answer(value, method);
+                if method == "item/completed" {
+                    return;
+                }
                 if let Some(delta) = value.pointer("/params/delta").and_then(|v| v.as_str()) {
                     self.append_assistant_delta(delta);
                 }
@@ -666,6 +693,15 @@ impl AgentPane {
                     .and_then(|v| v.as_str())
                     .unwrap_or("completed");
                 let turn_error = turn.and_then(|v| v.get("error"));
+                if let Some(answer) = &mut self.answer {
+                    answer.completed = matches!(terminal, "completed" | "complete")
+                        && id == Some(answer.turn.as_str())
+                        && turn_error.is_none_or(|err| err.is_null())
+                        && value
+                            .pointer("/params/threadId")
+                            .and_then(|v| v.as_str())
+                            .is_none_or(|thread| thread == answer.thread);
+                }
                 self.turn_state = TurnState::Idle;
                 self.current_turn_id = None;
                 self.status = match terminal {
@@ -869,7 +905,7 @@ impl AgentPane {
         ctx.request_repaint();
     }
 
-    pub(super) fn show(&mut self, ctx: &Context, path: Option<&Path>) {
+    pub(super) fn show(&mut self, ctx: &Context, tab: &mut super::Tab) {
         let events = self
             .rx
             .as_ref()
@@ -908,13 +944,14 @@ impl AgentPane {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
         if !self.open {
-            if self.input_focused {
-                ctx.send_viewport_cmd(ViewportCommand::IMEAllowed(false));
-            }
             self.input_focused = false;
+            self.ime = Default::default();
+            self.pending_ime_trigger = None;
             return;
         }
-        let requested_cwd = path
+        let requested_cwd = tab
+            .doc
+            .path()
             .and_then(Path::parent)
             .unwrap_or_else(|| Path::new("."));
         let mut send_now = false;
@@ -946,6 +983,16 @@ impl AgentPane {
                             self.connect(ctx, requested_cwd);
                         }
                     }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let close = ui.button("閉じる");
+                        #[cfg(test)]
+                        {
+                            self.close_rect = Some(close.rect);
+                        }
+                        if close.clicked() {
+                            self.close_view();
+                        }
+                    });
                 });
                 ui.add(Label::new(&self.status).wrap());
                 let shown_cwd = self.thread_cwd.as_deref().unwrap_or(requested_cwd);
@@ -1000,7 +1047,45 @@ impl AgentPane {
                 ui.scope_builder(UiBuilder::new().max_rect(footer_rect), |ui| {
                     let input_id = Id::new("codex-instruction");
                     if self.input_focused {
+                        super::ime_trace::log(ctx, format_args!("chat.request_focus"));
                         ui.memory_mut(|memory| memory.request_focus(input_id));
+                    }
+                    if self.input_focused {
+                        ui.input_mut(|input| {
+                            let ime_begins_in_frame = input.events.iter().any(|event| {
+                                matches!(event, eframe::egui::Event::Ime(ImeEvent::Enabled))
+                                    || matches!(event, eframe::egui::Event::Ime(ImeEvent::Preedit(text)) if !text.is_empty())
+                            });
+                            if ime_begins_in_frame
+                                && let Some((trigger, started)) = self.pending_ime_trigger.take()
+                                && started.elapsed() <= Duration::from_secs(1)
+                                && self.input.ends_with(&trigger)
+                                && input.events.iter().any(|e| matches!(e, eframe::egui::Event::Text(s) if s == &trigger))
+                            {
+                                self.input.truncate(self.input.len() - trigger.len());
+                            }
+                            let plain_text_event = input.events.iter().rev().find_map(|event| {
+                                if let eframe::egui::Event::Text(text) = event {
+                                    let mut chars = text.chars();
+                                    let is_ascii_letter = chars
+                                        .next()
+                                        .is_some_and(|ch| ch.is_ascii_alphabetic())
+                                        && chars.next().is_none();
+                                    is_ascii_letter.then(|| text.clone())
+                                } else {
+                                    None
+                                }
+                            });
+                            if self.ime.filter(&mut input.events) {
+                                input.events.retain(|e| !matches!(e, eframe::egui::Event::Text(_)));
+                                self.pending_ime_trigger = None;
+                            } else if let Some(text) = plain_text_event {
+                                self.pending_ime_trigger = Some((text, Instant::now()));
+                            }
+                        });
+                    } else {
+                        self.ime = Default::default();
+                        self.pending_ime_trigger = None;
                     }
                     let input_response = ui.add(
                         TextEdit::multiline(&mut self.input)
@@ -1008,6 +1093,7 @@ impl AgentPane {
                             .hint_text("Codexへの指示")
                             .id(input_id),
                     );
+                    super::ime_trace::log(ctx, format_args!("chat gained={} lost={} changed={}",input_response.gained_focus(),input_response.lost_focus(),input_response.changed()));
                     #[cfg(test)]
                     {
                         self.input_rect = Some(input_response.rect);
@@ -1030,14 +1116,8 @@ impl AgentPane {
                     if self.input_focused {
                         input_response.request_focus();
                     }
-                    ui.ctx()
-                        .send_viewport_cmd(ViewportCommand::IMEAllowed(self.input_focused));
-                    if self.input_focused {
-                        ui.ctx()
-                            .send_viewport_cmd(ViewportCommand::IMEPurpose(IMEPurpose::Normal));
-                        ui.ctx()
-                            .send_viewport_cmd(ViewportCommand::IMERect(input_response.rect));
-                    }
+                    // The focused TextEdit supplies the window IME state and caret
+                    // rectangle via PlatformOutput, including on return to the body.
                     if self.input_focused
                         && ui.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Enter))
                     {
@@ -1055,7 +1135,7 @@ impl AgentPane {
                                 self.connected
                                     && self.thread_id.is_some()
                                     && matches!(self.turn_state, TurnState::Idle | TurnState::Unknown),
-                                Button::new("送信"),
+                                Button::new(self.local_action_label().unwrap_or("送信")),
                             )
                             .clicked()
                         {
@@ -1134,7 +1214,7 @@ impl AgentPane {
             self.current_turn_id = None;
             send_now = true;
         }
-        if send_now {
+        if send_now && !self.reflect_prompt(ctx, tab) {
             self.send_prompt();
         }
     }
@@ -1455,6 +1535,58 @@ fn terminate_child_bounded(child: &mut Child, grace: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_button_hides_pane_without_disconnecting_or_clearing_state() {
+        use eframe::egui::{Event, PointerButton, Pos2, RawInput, Rect, vec2};
+        let ctx = Context::default();
+        let mut pane = AgentPane::default();
+        pane.open = true;
+        pane.connected = true;
+        pane.input_focused = true;
+        pane.input = "未送信の指示".into();
+        pane.thread_id = Some("thread".into());
+        pane.current_turn_id = Some("turn".into());
+        pane.turn_state = TurnState::Running;
+        pane.add_message(MessageRole::Assistant, "応答中");
+        let mut tab = super::super::Tab::default();
+        let mut draw = |pane: &mut AgentPane, events| {
+            let _ = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1100., 760.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| pane.show(ctx, &mut tab),
+            );
+        };
+        draw(&mut pane, vec![]);
+        let pos = pane.close_rect.unwrap().center();
+        draw(
+            &mut pane,
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed: false,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+        assert!(!pane.open);
+        assert!(pane.connected);
+        assert_eq!(pane.current_turn_id.as_deref(), Some("turn"));
+        assert_eq!(pane.turn_state, TurnState::Running);
+        assert_eq!(pane.input, "未送信の指示");
+        assert_eq!(pane.messages[0].text, "応答中");
+    }
 
     #[test]
     fn failed_turn_displays_server_error_and_category() {

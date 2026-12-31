@@ -112,7 +112,7 @@ impl Editor {
                                 } else {
                                     Id::new(("doc", tab.id))
                                 };
-                                if !blocked && !tab.markdown.focused {
+                                if !blocked && !tab.markdown.focused && !self.agent.input_focused {
                                     ui.memory_mut(|m| m.request_focus(id));
                                 }
                                 let before = if !playing

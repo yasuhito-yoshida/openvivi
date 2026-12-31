@@ -199,7 +199,7 @@ impl Editor {
                 let open = !t.markdown.open;
                 let _ = self.set_markdown(open);
             }
-            48 => self.agent.open = !self.agent.open,
+            48 => self.agent.toggle_view(),
             47 => {
                 if let Some(path) = t.doc.path().map(std::path::PathBuf::from) {
                     self.toggle_file_pin(&path);

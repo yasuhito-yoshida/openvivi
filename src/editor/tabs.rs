@@ -9,6 +9,7 @@ pub(super) struct Tab {
     pub markdown: super::markdown::Markdown,
     pub id: u64,
     pub mode: Mode,
+    pub ime: super::input::Composition,
     pub insertion: Option<super::input::InsertSession>,
     pub selected: bool,
     pub position: (usize, usize),
@@ -42,6 +43,9 @@ impl Editor {
         })
     }
     pub(super) fn switch(&mut self, index: usize) {
+        if let Some(tab) = self.tabs.get_mut(self.active) {
+            tab.ime = Default::default();
+        }
         self.active = index;
         self.reveal = true;
         self.error.clear();
