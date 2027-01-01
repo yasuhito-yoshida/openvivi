@@ -235,6 +235,16 @@ mod tests {
             );
             let rect = rect.unwrap();
             if n == 2 {
+                let bounds = Rect::from_min_size(Pos2::ZERO, vec2(1600., 900.)).shrink(16.);
+                assert!((rect.center().x - bounds.center().x).abs() <= 1.);
+                assert!(
+                    (rect.center().y - bounds.center().y).abs() <= 8.,
+                    "dialog {rect:?}, bounds {bounds:?}"
+                );
+                assert!(rect.width() <= 1200.);
+                assert!(rect.height() <= 750.);
+                assert!(rect.width() >= (bounds.width() * 0.75).min(1200.));
+                assert!(rect.height() >= (bounds.height() * 0.75).min(750.));
                 baseline = Some(rect)
             }
             if n > 2 {

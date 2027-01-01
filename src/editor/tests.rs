@@ -856,7 +856,7 @@ fn file_dialog_geometry_stays_stable() {
             "position {width} font {size}: {a:?} -> {b:?}"
         );
         assert!(
-            b.width() <= 960_f32.min(width - 32.) + 1.,
+            b.width() <= 1200_f32.min(width - 32.) + 1.,
             "bounds {width} font {size}: {b:?}"
         );
         assert!(
@@ -867,7 +867,7 @@ fn file_dialog_geometry_stays_stable() {
 }
 
 #[test]
-fn dialog_remembers_user_position_after_reopening() {
+fn dialog_reopens_centered_with_fixed_size() {
     use eframe::egui::PointerButton;
     let ctx = Context::default();
     crate::appearance::configure(&ctx);
@@ -889,7 +889,7 @@ fn dialog_remembers_user_position_after_reopening() {
         draw(&mut e, vec![]);
     }
     let initial = draw(&mut e, vec![]).unwrap();
-    let start = initial.left_top() + vec2(100., 18.);
+    let start = initial.left_top() + vec2(120., 16.);
     draw(
         &mut e,
         vec![
@@ -902,7 +902,7 @@ fn dialog_remembers_user_position_after_reopening() {
             },
         ],
     );
-    let end = start + vec2(80., 30.);
+    let end = start + vec2(80., 50.);
     draw(&mut e, vec![Event::PointerMoved(end)]);
     draw(
         &mut e,
@@ -914,17 +914,19 @@ fn dialog_remembers_user_position_after_reopening() {
         }],
     );
     let moved = draw(&mut e, vec![]).unwrap();
-    assert!(
-        (moved.left() - initial.left()).abs() > 30.,
-        "window should be draggable"
-    );
+    assert!((moved.left() - initial.left()).abs() > 30.);
+    assert!((moved.top() - initial.top()).abs() > 20.);
+    assert!((moved.width() - initial.width()).abs() <= 1.);
+    assert!((moved.height() - initial.height()).abs() <= 1.);
     e.dialog = None;
     draw(&mut e, vec![]);
     e.ask(Action::Open);
     draw(&mut e, vec![]);
     let reopened = draw(&mut e, vec![]).unwrap();
-    assert!((moved.left() - reopened.left()).abs() <= 1.);
-    assert!((moved.top() - reopened.top()).abs() <= 1.);
+    assert!((initial.center().x - reopened.center().x).abs() <= 1.);
+    assert!((initial.center().y - reopened.center().y).abs() <= 1.);
+    assert!((initial.width() - reopened.width()).abs() <= 1.);
+    assert!((initial.height() - reopened.height()).abs() <= 1.);
 }
 
 #[test]

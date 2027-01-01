@@ -90,7 +90,7 @@ Codexペインは実装中。Codex CLIがない場合も両OSの通常編集を�
 | --- | --- |
 | PLATFORM-PKG-01 | Ubuntu向けパッケージ生成で実行ファイル、デスクトップ項目、アイコンを含む `.deb` を作り、パッケージ情報とファイル配置を確認する |
 | PLATFORM-PKG-02 | `.deb` の依存関係により、Ubuntu/WSLgでXDG Desktop PortalとGNOMEバックエンドがAPTから導入される |
-| PLATFORM-PKG-03 | ローカル `.deb` をAPTでインストール後、アプリ一覧と端末から起動でき、開く・別名保存でGNOMEファイルピッカーが表示される |
+| PLATFORM-PKG-03 | ローカル `.deb` をAPTでインストール後、アプリ一覧と端末から起動でき、開く・別名保存でOpenViVi内蔵ダイアログが表示される |
 
 ## PLATFORM-07 Windows向けインストーラー
 

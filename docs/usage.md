@@ -6,7 +6,7 @@ WindowsとUbuntuの両方でのネイティブ動作を基本仕様としてい�
 
 ## ファイルを開く・保存する
 
-Windowsでは「開く」、別名保存、無題文書の保存にWindows標準のファイルダイアログを使います。Ubuntuでは「ファイル → 開く」またはCtrl+Oからデスクトップ標準のファイルピッカーを表示します。GNOMEではGNOMEのファイル選択画面を使います。
+「開く」、別名保存、無題文書の保存ではOpenViVi内蔵のファイルダイアログを使います。ダイアログは親ウィンドウ中央に表示され、親領域の約80%（最大1200×750論理px）に収まります。WindowsとUbuntuで同じ配置・寸法規則を使います。
 
 ### Ubuntuへインストール
 
@@ -17,7 +17,7 @@ sudo apt install dpkg-dev
 ./packaging/deb/build.sh
 ```
 
-生成されたファイル名を使ってインストールします。APTがGNOMEファイルピッカーを含む実行時依存を取得します。
+生成されたファイル名を使ってインストールします。APTがUbuntuネイティブ実行に必要な依存を取得します。
 
 ```sh
 sudo apt install ./dist/openvivi_0.1.0-1_amd64.deb
@@ -150,7 +150,7 @@ CRLF / LFは保存時に保持します。`:set ff=dos` / `:set ff=unix`で変�
 
 「現在のファイルをピン留め／解除」でも登録できます。無題の場合は先に保存してください。ピン留めは再起動後も残り、「履歴を消去」でも消えません。解除は星ボタン、Space、ピン留め一覧のDeleteで行い、実ファイルは削除しません。
 
-開く・別名保存はWindowsではWindows標準ダイアログ、Ubuntu/WSLではLinuxデスクトップの標準ファイルピッカーを使います。GNOMEではGNOMEのファイル選択画面が表示されます。履歴とピン留めはWindowsではAPPDATA、Linux/WSLではXDG_CONFIG_HOMEまたは ~/.config の下の OpenViVi/recent-files.json に保存します。[ファイル選択と履歴の仕様](../spec/file-dialogs.md) を参照してください。
+開く・別名保存はOpenViVi内蔵ダイアログを使います。配置と寸法は [ファイル選択仕様](../spec/file-dialogs.md) を参照してください。履歴とピン留めはWindowsではAPPDATA、Linux/WSLではXDG_CONFIG_HOMEまたは ~/.config の下の OpenViVi/recent-files.json に保存します。[ファイル選択と履歴の仕様](../spec/file-dialogs.md) を参照してください。
 
 ## フォントと印刷
 

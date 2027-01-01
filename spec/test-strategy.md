@@ -23,7 +23,7 @@
 | L1 モジュール単体 | 解析・変換・状態遷移の小単位を確認 | 各`src/`モジュール内の`#[cfg(test)]` | 文書形式、予約語字句解析、正規表現、範囲解析、履歴、フォント定義、ページ寸法 |
 | L2 エディタ統合 | 複数モジュールを通るコマンド結果と文書状態を確認 | `src/editor/tests.rs`、`src/editor/vi_tests.rs`、将来の機能別テストモジュール | 保存・タブ・コマンド有効条件・履歴・検索結果遷移・IMEイベント境界 |
 | L3 egui UI | 実際の描画項目、入力経路、フォーカス、寸法を確認 | UI担当モジュールのegui `Context::run` テスト | メニュー項目、ツールバー、ダイアログ、タブ、プレビュー、色分けレイアウト |
-| L4 OS・実機 | OS APIや周辺機器に依存する条件を確認 | `spec/test-matrix.md` の手動ケースと確認記録 | Windows/Ubuntu、X11/XWayland、IME、ファイルピッカー、DPI、印刷、インストーラー |
+| L4 OS・実機 | OS APIや周辺機器に依存する条件を確認 | `spec/test-matrix.md` の手動ケースと確認記録 | Windows/Ubuntu、X11/XWayland、IME、内蔵ファイルダイアログ、DPI、印刷、インストーラー |
 
 L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混ぜず、環境別の結果を記録する。
 
@@ -82,7 +82,7 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | --- | --- | --- |
 | `editor.md` / `document.rs` | 読込・保存、タブ、失敗保持、変更印の一部 | 受け入れIDごとの対応登録、終了・複数タブ・保存失敗マトリクス |
 | `menu.md` / `toolbar.md` | コマンド一覧網羅、主要メニュー描画、キー・アイコンの一部 | 全T/M項目の描画・dispatch・有効条件をデータ駆動で照合。ID↔名称↔メニュー↔アイコン対応を一元確認 |
-| `file-dialogs.md` | 履歴・ピン留め、一覧・形状、マウス・キー操作 | Windows標準とUbuntuポータルはL4。キャンセル/失敗/空一覧の各IDを台帳へ割当 |
+| `file-dialogs.md` | 履歴・ピン留め、一覧・形状、マウス・キー操作 | 内蔵ダイアログのキャンセル・失敗・空一覧・配置寸法をL4で確認 |
 | `vi-mode.md` / 原資料 | VI-MODE-START-TEST-01、VI-INS、VI-CMD、VI-SEARCH、VI-SUB、VI-NORMAL-TEST-01～06、VI-NORMAL-OP-TEST-01～06、VI-EX-SET-TEST-01～04 | 起動時NORMALと挿入開始モード、x/count・文字／行レジスターput・Undo/Redo・`.`、演算子、行番号optionの別名・反転・照会・タブ保持・描画を自動確認する。表モード・OS実機確認はpending |
 | `vi-marks-ex.md` | 追加仕様。未実装 | 各VI-MARK/VI-EX-ADDR条件をpending。実装指示後に単体・統合へ移行 |
 | `markdown-viewer.md` | 状態保持、幅、キャッシュ、画像など一部 | MD-A01～A12全件の台帳登録。幅境界、狭幅入力と手動見た目を補完 |
@@ -137,7 +137,7 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `settings.md` | SET-TEST-01～13 | 未実装中はpending。設定ストレージ、画面操作、OS別保存へ分ける |
 | `title-bar.md` | TITLE-TEST-01～06 / FORMAT-TEST-01～13 | 基本タイトルと追加形式を分け、文字コード未実装をpassにしない |
 | `typography.md` / `ui-layout.md` | FONT-04、DIALOG-A、FONT-A | 手元のフォント有無に依存する確認と純粋な共通関数確認を分ける |
-| `file-dialogs.md` | FILE-A、FILE-PIN、FILE-WIN-A、FILE-UBU-A | 標準ダイアログのOS受け入れをegui描画テストで代替しない |
+| `file-dialogs.md` | FILE-A、FILE-PIN、FILE-POS-A | OS標準ファイルピッカーを使用せず、内蔵ダイアログの配置・寸法・再表示をegui描画テストと各OS GUIで確認する |
 | `vi-mode.md` | VI-INS、VI-CMD、VI-SEARCH、VI-SUB、受け入れ試験の全行 | ViVi原資料の未検証事項は比較テストpendingまたはreference-onlyにする |
 | `vi-marks-ex.md` | VI-MARK-TEST、VI-EX-ADDR-TEST、VI-EX-YANK-TEST | TODO-003の通常登録・移動・キャンセル・タブ分離・Undo/Redo、TODO-004の`:'m,y`・ex yank/put・NORMAL y/yy/count yank/p/P条件・末尾改行直後のEOF貼り付けは自動テスト済み。VI-MARK-TEST-10～12とVI-EX-ADDR-TEST-03～05は設計済み・未実装の受け入れ条件。閉じたファイルの再オープン、範囲外・別文書マーク、OS実機確認はpending |
 | `markdown-viewer.md` | MD-A01～MD-A12 | 基本プレビューと3モード・Codex連携を別実装状態で扱う |

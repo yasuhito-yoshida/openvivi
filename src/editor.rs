@@ -27,7 +27,6 @@ mod input;
 mod tests;
 mod toolbar;
 mod ui;
-mod windows_dialog;
 use crate::document::Document;
 use eframe::egui::{Context, ViewportCommand};
 use input::Mode;
@@ -81,12 +80,17 @@ pub(crate) struct Editor {
     settings_store: settings::SettingsStore,
     settings_draft: Option<settings::Preferences>,
     encoding_retry: Option<PathBuf>,
+    dialog_generation: u64,
 }
 
 impl Default for Editor {
     fn default() -> Self {
         let mut settings_store = settings::SettingsStore::new();
-        let preferences = settings_store.load().unwrap_or_default();
+        let preferences = if cfg!(test) {
+            settings::Preferences::default()
+        } else {
+            settings_store.load().unwrap_or_default()
+        };
         let mut initial = Tab::default();
         initial.show_line_numbers.0 = preferences.line_numbers;
         initial.doc.set_encoding(preferences.new_encoding);
@@ -120,6 +124,7 @@ impl Default for Editor {
             settings_store,
             settings_draft: None,
             encoding_retry: None,
+            dialog_generation: 0,
         }
     }
 }
@@ -200,69 +205,7 @@ impl Editor {
         self.error.clear();
     }
     fn ask(&mut self, action: Action) {
-        #[cfg(windows)]
-        if !cfg!(test) && matches!(action, Action::Open | Action::SaveAs) {
-            let doc = &self.tabs[self.active].doc;
-            let initial = doc
-                .path()
-                .and_then(|p| p.parent())
-                .filter(|p| p.is_dir())
-                .map(PathBuf::from)
-                .or_else(|| self.recent.directory.clone().filter(|p| p.is_dir()))
-                .or_else(|| std::env::current_dir().ok());
-            let selected = if action == Action::Open {
-                windows_dialog::open(initial)
-            } else {
-                windows_dialog::save(
-                    initial,
-                    doc.path()
-                        .and_then(|p| p.file_name())
-                        .and_then(|n| n.to_str()),
-                )
-            };
-            match selected {
-                Ok(Some(path)) if action == Action::Open => self.open(path),
-                Ok(Some(path)) => self.write(path),
-                Ok(None) => {}
-                Err(error) => self.error = error,
-            }
-            return;
-        }
-        #[cfg(target_os = "linux")]
-        if !cfg!(test) && matches!(action, Action::Open | Action::SaveAs) {
-            let doc = &self.tabs[self.active].doc;
-            let initial = doc
-                .path()
-                .and_then(|p| p.parent())
-                .filter(|p| p.is_dir())
-                .map(PathBuf::from)
-                .or_else(|| self.recent.directory.clone().filter(|p| p.is_dir()))
-                .or_else(|| std::env::current_dir().ok());
-            let mut picker = rfd::FileDialog::new();
-            if let Some(directory) = initial {
-                picker = picker.set_directory(directory);
-            }
-            picker = picker
-                .add_filter("すべてのファイル", &["*"])
-                .add_filter("テキスト", &["txt"])
-                .add_filter("Markdown", &["md", "markdown"]);
-            let selected = if action == Action::Open {
-                picker.pick_file()
-            } else {
-                if let Some(name) = doc.path().and_then(|p| p.file_name()) {
-                    picker = picker.set_file_name(name.to_string_lossy());
-                }
-                picker.save_file()
-            };
-            if let Some(path) = selected {
-                if action == Action::Open {
-                    self.open(path);
-                } else {
-                    self.write(path);
-                }
-            }
-            return;
-        }
+        self.dialog_generation = self.dialog_generation.wrapping_add(1);
         self.input.clear();
         self.error.clear();
         if matches!(action, Action::Open | Action::SaveAs) {

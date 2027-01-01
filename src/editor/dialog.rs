@@ -19,23 +19,33 @@ impl Editor {
             let bounds = ctx.screen_rect().shrink(16.);
             let frame = Frame::window(&ctx.style());
             let margin = frame.total_margin().sum();
-            let max_width = bounds.width().clamp(0., 960.);
+            let max_width = bounds.width().clamp(0., 1200.);
             let desired = vec2(
                 if matches!(a, Action::Open | Action::SaveAs) {
-                    720_f32.min(max_width)
+                    (bounds.width() * 0.8)
+                        .min(max_width)
+                        .max(360.)
+                        .min(max_width)
                 } else {
                     440_f32.min(max_width)
                 },
-                (ctx.screen_rect().height() - 90.)
-                    .clamp(180., 700.)
-                    .min(bounds.height()),
+                if matches!(a, Action::Open | Action::SaveAs) {
+                    (bounds.height() * 0.8)
+                        .clamp(300., 750.)
+                        .min(bounds.height())
+                } else {
+                    (bounds.height() - 90.)
+                        .clamp(180., 700.)
+                        .min(bounds.height())
+                },
             );
             let content_width = (max_width - margin.x).max(0.);
             Window::new(a.label())
+                .id(Id::new(("editor-dialog", self.dialog_generation)))
                 .collapsible(false)
-                .resizable(true)
+                .resizable(false)
                 .frame(frame)
-                .default_size(vec2(
+                .fixed_size(vec2(
                     (desired.x - margin.x).max(0.),
                     (desired.y - margin.y - crate::appearance::row_height(ctx)).max(0.),
                 ))
