@@ -102,10 +102,27 @@ impl Editor {
                             .drag_to_scroll(false)
                             .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
                             .show(ui, |ui| {
-                                let mut layout = |ui: &Ui, text: &str, _: f32| {
-                                    ui.fonts(|f| {
-                                        f.layout_no_wrap(text.to_owned(), font.clone(), BLACK)
-                                    })
+                                let source_path = tab.doc.path().map(|path| path.to_path_buf());
+                                let mut layout = |ui: &Ui, text: &str, wrap_width: f32| {
+                                    if let Some(path) = source_path.as_deref()
+                                        && let Some(job) = super::syntax::source_layout_job(
+                                            path,
+                                            text,
+                                            font.clone(),
+                                            wrap_width,
+                                        )
+                                    {
+                                        ui.fonts(|fonts| fonts.layout_job(job))
+                                    } else {
+                                        ui.fonts(|fonts| {
+                                            fonts.layout(
+                                                text.to_owned(),
+                                                font.clone(),
+                                                ui.visuals().text_color(),
+                                                wrap_width,
+                                            )
+                                        })
+                                    }
                                 };
                                 let id = if tab.edit.table {
                                     Id::new(("table", tab.id))

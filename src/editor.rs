@@ -10,6 +10,7 @@ mod recent;
 mod romaji;
 mod search;
 mod substitute;
+mod syntax;
 mod tabs;
 mod vi;
 #[cfg(test)]

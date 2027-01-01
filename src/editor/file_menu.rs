@@ -2,7 +2,7 @@ use super::Editor;
 use eframe::egui::*;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum FileList {
     Recent,
     Pinned,

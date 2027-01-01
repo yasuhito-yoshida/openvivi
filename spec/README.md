@@ -1,70 +1,87 @@
 # OpenViVi 仕様書ガイド
 
-このディレクトリは、OpenViViの動作、画面、受け入れ条件、互換調査を管理します。仕様駆動開発の進め方は [開発ガイド](../AGENTS.md)、起動・終了は [プロジェクトREADME](../README.md)、詳しい操作は [操作ガイド](../docs/usage.md)、既知の実装差は [未実装項目一覧](../docs/unimplemented.md) を参照してください。
+この索引は、期待動作と受け入れ条件を定める仕様書、および調査・参考資料への入口です。仕様は実装状態の記録も含みますが、実装済み範囲と未完了項目の一覧は [docs/unimplemented.md](../docs/unimplemented.md) を参照してください。
 
-## 読む順序
+## 目的から探す
 
-1. [対応プラットフォーム仕様](platforms.md) と [エディタ仕様](editor.md) で文書管理とマルチタブの基本動作を確認します。
-2. [画面仕様](screen.md) と [全体フォント仕様](typography.md) で表示の共通基準を確認します。
-3. [メニュー・コマンド仕様](menu.md) で操作、有効条件、キャンセル・失敗時の動作を確認します。
-4. 変更する機能の詳細仕様と受け入れ条件を確認します。
-
-## 基本・機能仕様
-
-| 文書 | 内容 |
+| 知りたいこと | 入口 |
 | --- | --- |
-| [platforms.md](platforms.md) | Windows・Ubuntuネイティブ動作の基本要件とOS別受け入れ条件 |
-| [editor.md](editor.md) | 文書管理、マルチタブ、読み書き、各機能の入口 |
-| [screen.md](screen.md) | メイン画面、ダイアログ、プレビュー、ペインの配置 |
-| [settings.md](settings.md) | 設定画面、項目・既定値・適用範囲、保存・取消、OS別設定ファイル。追加仕様・未実装 |
-| [title-bar.md](title-bar.md) | 独自タイトルバーの基本表示・操作（実装済み）と、追加タイトル情報・読込／保存文字コード・文書形式（未実装） |
-| [typography.md](typography.md) | 全体共通の書体、ウェイト、役割別サイズ、フォント確認 |
-| [menu.md](menu.md) | メニューとコマンドの動作、キー、有効条件 |
-| [toolbar.md](toolbar.md) | T01～T35の原版図柄とT36以降の追加アイコン、配置、対応 |
-| [file-dialogs.md](file-dialogs.md) | OS標準ファイルピッカー、最近のファイル最大10件、ピン留め |
-| [vi-marks-ex.md](vi-marks-ex.md) | マーク登録・移動、exの管理と行アドレス拡張。仕様のみ・未実装 |
-| [vi-mode.md](vi-mode.md) | 挿入開始、検索、ex入力、範囲付き置換、互換範囲 |
-| [markdown-viewer.md](markdown-viewer.md) | テキスト／Markdown／2ペインの表示モード、更新、フォーカス、リンク・画像、Codexとの幅連動 |
-| [codex-pane.md](codex-pane.md) | Codex専用右ペイン、共通接続、表示エリア、指示入力、接続・会話仕様 |
+| プラットフォーム要件とOS別の確認条件 | [対応プラットフォーム](platforms.md) |
+| 文書・タブの基本動作と機能間の関係 | [エディタ](editor.md) |
+| 画面配置、寸法、画面ごとの要件 | [画面](screen.md) |
+| メニュー、キー、コマンド、有効条件 | [メニュー・コマンド](menu.md) |
+| 原版アイコンとツールバーの対応 | [ツールバー](toolbar.md) |
+| 新しい要件と、検証すべき受け入れ条件 | 各機能仕様の「受け入れ条件」。変更時の手順は末尾の [仕様を変更するとき](#仕様を変更するとき) |
 
-## 調査・原資料
+基本から読む場合は、platforms.md、editor.md、screen.md、menu.mdの順に確認し、変更対象の詳細仕様へ進みます。書体を変更・参照するときは [全体フォント仕様](typography.md) も確認してください。
+
+## 基本仕様
+
+| 文書 | 役割 |
+| --- | --- |
+| [platforms.md](platforms.md) | Windows・Ubuntuネイティブ動作、共通要件、OS別受け入れ条件 |
+| [editor.md](editor.md) | 文書管理・マルチタブと機能仕様への案内 |
+| [screen.md](screen.md) | メイン画面、ダイアログ、プレビュー、ペインの配置 |
+| [menu.md](menu.md) | メニュー項目、キー、コマンドID、有効条件、実行結果 |
+| [toolbar.md](toolbar.md) | T01～T35の原版図柄と、T36以降の追加アイコン・配置 |
+| [test-strategy.md](test-strategy.md) | 受け入れ条件を自動テスト・手動確認へ漏れなく割り当てる構成設計 |
+
+## 機能仕様
+
+| 分野 | 文書 | 主な範囲 |
+| --- | --- | --- |
+| 設定・表示 | [settings.md](settings.md) | 設定項目、既定値、適用・取消、保存形式。設定画面は追加仕様・未実装 |
+| 設定・表示 | [typography.md](typography.md) | 書体、ウェイト、役割別サイズ、フォント確認。共通の基準文書 |
+| 設定・表示 | [syntax-highlighting.md](syntax-highlighting.md) | C17 / Python 3 / Bashの予約語・コメント色、言語判定、カラー設定 |
+| 文書・保存 | [title-bar.md](title-bar.md) | タイトルバー、文字コード、改行形式、文書形式。基本タイトルバーとex改行変更は実装済み |
+| ファイル | [file-dialogs.md](file-dialogs.md) | ファイル選択、最近のファイル、ピン留め |
+| Vi / ex | [vi-mode.md](vi-mode.md) | INSERT/NORMAL、コマンドライン、検索・置換、対応範囲 |
+| Vi / ex | [vi-marks-ex.md](vi-marks-ex.md) | マーク、マーク管理、マークを使うexアドレス。追加仕様・未実装 |
+| 表示 | [markdown-viewer.md](markdown-viewer.md) | Markdown表示モード、描画、更新、フォーカス、リンク・画像、Codexとの幅連動 |
+| エージェント | [codex-pane.md](codex-pane.md) | Codexペイン、接続、会話、入力、文書反映、承認と拡張範囲 |
+
+## 調査・根拠資料
 
 | 文書 | 位置づけ |
 | --- | --- |
-| [ViVi 4.03.005 検索・置換仕様書](ViVi_4.03.005_検索置換仕様書.md) | ユーザー提供の原資料。実測・同梱ヘルプ・未検証を区別 |
-| [dialog-investigation.md](dialog-investigation.md) | ダイアログの横方向拡大・移動の原因、比較実験、BUG-DIALOG-001の修正結果 |
-| [ui-layout.md](ui-layout.md) | ダイアログ安定化とUIフォント改修の経緯・要件。フォントの共通基準はtypography.md |
+| [ViVi 4.03.005 検索・置換仕様書](ViVi_4.03.005_検索置換仕様書.md) | ユーザー提供の原資料。実測・資料記載・未検証を区別 |
+| [vivi-compat-investigation.md](vivi-compat-investigation.md) | ViVi資料からの反映状況、文書上の不足、原資料自体の未確定事項 |
+| [dialog-investigation.md](dialog-investigation.md) | ダイアログの幅・位置変動の調査とBUG-DIALOG-001の記録 |
+| [ui-layout.md](ui-layout.md) | ダイアログ安定化・UIフォント改修の要件と経緯。現行基準はtypography.md |
 
-原資料の観測結果と、OpenViViで採用する動作を分けて記録します。ViVi原版の未確認事項を実測済みとして扱いません。
+調査資料は根拠や変更経緯を残す文書です。新しい期待動作の基準は、対応する機能仕様に記載します。ViVi原版について、未確認の内容を実測済みとして扱いません。
 
-## 実装状況の読み方
-
-- ファイル選択、履歴、Vi/exの基本操作、Markdownプレビューの基本開閉、フォント統一、ダイアログ安定化は実装済みです。Markdownの3表示モードとCodex併用の幅連動は未実装です。対応範囲と制約は各仕様を確認してください。
-- **Codex右ペインは基本接続UIを実装済みです。** 会話履歴、添付、差分・承認、Claude Codeアダプターなどの残りは各仕様と未実装一覧を参照してください。
-- ViViScript全体やViVi/Vimの完全互換は対象にしていません。式置換やローマ字検索の対応範囲はvi-mode.mdに記載しています。
-- 実装済みと、全OS・IME・プリンターなどでの実機検証済みは別に扱います。
-
-フォントの指定が他の文書と重なる場合は、typography.mdを優先します。仕様とコードの差を見つけた場合は、実装に合わせて仕様を無条件に変更せず、ユーザーの意図と受け入れ条件から判断します。
-
-## 画面図・確認用文書
+## 図・確認用サンプル
 
 | 資料 | 用途 |
 | --- | --- |
-| [main-window.svg](main-window.svg) ／ [toolbar-map.svg](toolbar-map.svg) | 既存T01～T35の設計図・位置索引 |
-| [markdown-preview.svg](markdown-preview.svg) | 追加アイコンT36の設計図 |
+| [main-window.svg](main-window.svg) / [toolbar-map.svg](toolbar-map.svg) | T01～T35の設計図・位置索引 |
+| [markdown-preview.svg](markdown-preview.svg) | T36の設計図 |
 | [file-dialog.png](file-dialog.png) | 安定化修正後のファイル選択画面 |
-| [recent-files-menu.png](recent-files-menu.png) ／ [pinned-files-menu.png](pinned-files-menu.png) | 最近のファイルとピン留めのサブメニュー例 |
-| [markdown-menu.png](markdown-menu.png) ／ [markdown-viewer.png](markdown-viewer.png) | Markdownメニューと左右分割表示 |
+| [recent-files-menu.png](recent-files-menu.png) / [pinned-files-menu.png](pinned-files-menu.png) | 最近のファイル・ピン留めの表示例 |
+| [markdown-menu.png](markdown-menu.png) / [markdown-viewer.png](markdown-viewer.png) | Markdownメニューと表示例 |
 | [typography-preview.png](typography-preview.png) | 共通フォント適用後の表示 |
 | [vi-command.png](vi-command.png) | vi/exコマンド入力欄 |
-| [main-window.png](main-window.png) ／ [tabs.png](tabs.png) | 開発途中の実行画面。現在の全体表示は上記の新しい画像も参照 |
+| [syntax-c-sample.c](syntax-c-sample.c) | Cの予約語・コメント・文字列色分け確認用サンプル |
+| [syntax-python-sample.py](syntax-python-sample.py) | Pythonの予約語・コメント・文字列色分け確認用サンプル |
+| [syntax-bash-sample.sh](syntax-bash-sample.sh) | Bashの予約語・コメント・引用符色分け確認用サンプル |
+| [main-window.png](main-window.png) / [tabs.png](tabs.png) | 開発時の画面記録。現在の受け入れ基準ではない |
 | [markdown-demo.md](markdown-demo.md) | Markdown表示の確認用サンプル |
 
-画像は撮影時点の実装を示します。現在の受け入れ基準は仕様本文を確認してください。
+画像は設計図・実行画面・過去の記録を区別して参照してください。画面の期待動作と受け入れ条件は各仕様本文を優先します。
+
+## 関連する入口
+
+- [プロジェクトREADME](../README.md)：概要、最低限の起動・終了
+- [利用者向け文書案内](../docs/README.md)：操作ガイドと実装状況への入口
+- [操作ガイド](../docs/usage.md)：現在利用できる操作
+- [未実装・部分対応・検証待ち一覧](../docs/unimplemented.md)：実装済み範囲、残る差、検証状況
+- [開発ガイド](../AGENTS.md)：仕様駆動開発とコード構成
 
 ## 仕様を変更するとき
 
-1. 関連する仕様に期待動作、入力・結果、有効条件、失敗・取消時の動作を先に記載します。
-2. 既存のT/M番号、画面番号、要件IDに対応するテストまたは手動確認手順を用意します。
-3. 実装後に受け入れ条件と検証結果を照合し、実装済み・未実装・未検証を区別します。
-4. 関連仕様、docs/の操作ガイドと未実装一覧、プロジェクトREADMEの入口、必要な画像を同期します。文書を追加・移動した場合はこの索引も更新します。
+1. 関連仕様に期待動作、入力・結果、有効条件、失敗・取消時の動作を記載します。
+2. 既存のT/M番号、画面番号、要件IDを使い、新しい要件には安定したIDを付けます。
+3. 受け入れ条件に対応する自動テストまたは手動確認手順を用意します。
+4. 実装・検証後、仕様、操作ガイド、未実装一覧、必要な図を同期し、実装済み・未実装・未検証を区別します。
+5. 仕様書を追加・移動した場合は、この索引と関連リンクを更新します。

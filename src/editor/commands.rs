@@ -66,6 +66,7 @@ impl Editor {
         match id {
             42 => self.markdown_enabled(),
             48 => true,
+            49 => false,
             24 if t.markdown.open => false,
             47 => t.doc.path().is_some(),
             45 | 46 => true,
