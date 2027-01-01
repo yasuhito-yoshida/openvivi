@@ -48,3 +48,11 @@ int main(void)
 }
 
 // Line comment: int return if should all use the comment color.
+
+// C23 keyword checks
+bool enabled = true;
+constexpr int capacity = 8;
+nullptr_t empty_value = nullptr;
+unsigned _BitInt(17) bits = 0b101u;
+int decimal_value = 12wb;
+static_assert(capacity > 0);

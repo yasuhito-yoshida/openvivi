@@ -46,28 +46,53 @@ impl Editor {
             Err(self.error.clone())
         }
     }
+    fn ex_set_option(&mut self, setting: &str) -> Result<(), String> {
+        let setting = setting.trim();
+        if setting.is_empty() || setting.chars().any(char::is_whitespace) {
+            return Err("設定は1つずつ指定してください".into());
+        }
+        let tab = &mut self.tabs[self.active];
+        match setting {
+            "number" | "nu" => tab.show_line_numbers.0 = true,
+            "nonumber" | "nonu" => tab.show_line_numbers.0 = false,
+            "number!" | "nu!" | "invnumber" | "invnu" => {
+                tab.show_line_numbers.0 = !tab.show_line_numbers.0
+            }
+            "number?" | "nu?" => {
+                self.error = if tab.show_line_numbers.0 {
+                    "number"
+                } else {
+                    "nonumber"
+                }
+                .into();
+            }
+            "magic" => self.vi.magic = true,
+            "nomagic" => self.vi.magic = false,
+            "ignorecase" => self.tools.search.set_case(false),
+            "noignorecase" => self.tools.search.set_case(true),
+            "wrapscan" => self.tools.search.set_wrap(true),
+            "nowrapscan" => self.tools.search.set_wrap(false),
+            "ff=unix" => tab.doc.set_crlf(false),
+            "ff=dos" => tab.doc.set_crlf(true),
+            _ => return Err("未対応の設定です".into()),
+        }
+        Ok(())
+    }
+
     pub(super) fn ex(&mut self, ctx: &Context, command: &str) -> Result<(), String> {
         self.error.clear();
         let cmd = command.trim();
         if cmd.is_empty() {
             return Ok(());
         }
-        if let Some(setting) = cmd.strip_prefix("set ") {
-            let setting = setting.trim();
-            match setting {
-                "magic" => self.vi.magic = true,
-                "nomagic" => self.vi.magic = false,
-                "ignorecase" => self.tools.search.set_case(false),
-                "noignorecase" => self.tools.search.set_case(true),
-                "wrapscan" => self.tools.search.set_wrap(true),
-                "nowrapscan" => self.tools.search.set_wrap(false),
-                "ff=unix" => self.tabs[self.active].doc.set_crlf(false),
-                "ff=dos" => self.tabs[self.active].doc.set_crlf(true),
-                _ => return Err("未対応の設定です".into()),
-            }
+        let (name, arg) = cmd.split_once(char::is_whitespace).unwrap_or((cmd, ""));
+        if matches!(name, "set" | "se") {
+            self.ex_set_option(arg)?;
             return Ok(());
         }
-        let (name, arg) = cmd.split_once(char::is_whitespace).unwrap_or((cmd, ""));
+        if self.ex_yank_put(ctx, cmd)? {
+            return Ok(());
+        }
         match name {
             "md" | "mdclose" => {
                 if !arg.is_empty() {

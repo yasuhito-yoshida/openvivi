@@ -6,7 +6,7 @@ use eframe::egui::{
 use std::ops::Range;
 use unicode_width::UnicodeWidthChar;
 
-pub type Snapshot = (String, Range<usize>);
+pub type Snapshot = (String, Range<usize>, std::collections::HashMap<char, usize>);
 #[derive(Default)]
 pub struct Editing {
     pub readonly: bool,
@@ -77,12 +77,19 @@ impl Tab {
         self.edit.readonly || self.edit.table
     }
     pub fn snapshot(&self) -> Snapshot {
-        (self.doc.text.clone(), self.edit.selection.clone())
+        (
+            self.doc.text.clone(),
+            self.edit.selection.clone(),
+            self.marks.clone(),
+        )
     }
     pub fn remember(&mut self, old: Snapshot) {
         if old.0 == self.doc.text {
             return;
         }
+        self.marks = old.2.clone();
+        let current_text = self.doc.text.clone();
+        self.adjust_marks(&old.0, &current_text);
         self.edit.redo.clear();
         if self.edit.undo.len() >= 64 {
             self.edit.undo.remove(0);
@@ -122,7 +129,9 @@ impl Tab {
         } else {
             self.edit.undo.pop()
         };
-        if let Some((s, r)) = target {
+        if let Some((s, r, marks)) = target {
+            self.adjust_marks(&now.0, &s);
+            self.marks = marks;
             if redo {
                 self.edit.undo.push(now)
             } else {

@@ -5,7 +5,7 @@ const KEYWORD_COLOR: Color32 = Color32::from_rgb(0, 80, 180);
 const COMMENT_COLOR: Color32 = Color32::from_rgb(0, 112, 64);
 const STRING_COLOR: Color32 = Color32::from_rgb(163, 21, 21);
 
-const C17_KEYWORDS: [&str; 44] = [
+const C23_KEYWORDS: &[&str] = &[
     "auto",
     "break",
     "case",
@@ -50,6 +50,21 @@ const C17_KEYWORDS: [&str; 44] = [
     "_Noreturn",
     "_Static_assert",
     "_Thread_local",
+    "alignas",
+    "alignof",
+    "bool",
+    "constexpr",
+    "false",
+    "nullptr",
+    "static_assert",
+    "thread_local",
+    "true",
+    "typeof",
+    "typeof_unqual",
+    "_BitInt",
+    "_Decimal32",
+    "_Decimal64",
+    "_Decimal128",
 ];
 
 const PYTHON_KEYWORDS: &[&str] = &[
@@ -339,6 +354,7 @@ pub(super) fn c_layout_job(text: &str, font: FontId, _wrap_width: f32) -> Layout
     let mut pos = 0;
     let mut plain_start = 0;
     let mut in_block_comment = false;
+    let mut in_attribute = false;
 
     while pos < bytes.len() {
         if in_block_comment {
@@ -394,6 +410,17 @@ pub(super) fn c_layout_job(text: &str, font: FontId, _wrap_width: f32) -> Layout
             continue;
         }
 
+        if starts(bytes, pos, b"[[") {
+            in_attribute = true;
+            pos += 2;
+            continue;
+        }
+        if in_attribute && starts(bytes, pos, b"]]") {
+            in_attribute = false;
+            pos += 2;
+            continue;
+        }
+
         let current = text[pos..].chars().next().unwrap();
         if current == '"' || current == '\'' {
             let quote = current;
@@ -415,7 +442,7 @@ pub(super) fn c_layout_job(text: &str, font: FontId, _wrap_width: f32) -> Layout
                 }
                 pos += ch.len_utf8();
             }
-            if C17_KEYWORDS.contains(&&text[start..pos]) {
+            if !in_attribute && C23_KEYWORDS.contains(&&text[start..pos]) {
                 append(&mut job, &text[plain_start..start], Kind::Plain, &font);
                 append(&mut job, &text[start..pos], Kind::Keyword, &font);
                 plain_start = pos;
@@ -479,13 +506,33 @@ mod tests {
     }
 
     #[test]
-    fn colors_c17_keywords_and_not_identifier_parts_or_case_variants() {
-        let source = "int integer Int _Thread_local _Thread_localized";
+    fn colors_c23_keywords_and_not_identifier_parts_or_case_variants() {
+        let source = "int integer Int _Thread_local _Thread_localized bool boolean constexpr false nullptr typeof typeof_unqual _BitInt _Decimal32";
         assert_eq!(color_at(source, "int", 0), KEYWORD_COLOR);
         assert_eq!(color_at(source, "integer", 0), Color32::BLACK);
         assert_eq!(color_at(source, "Int", 0), Color32::BLACK);
         assert_eq!(color_at(source, "_Thread_local", 0), KEYWORD_COLOR);
         assert_eq!(color_at(source, "_Thread_localized", 0), Color32::BLACK);
+        for word in [
+            "bool",
+            "constexpr",
+            "false",
+            "nullptr",
+            "typeof",
+            "typeof_unqual",
+            "_BitInt",
+            "_Decimal32",
+        ] {
+            assert_eq!(color_at(source, word, 0), KEYWORD_COLOR, "{word}");
+        }
+        assert_eq!(color_at(source, "boolean", 0), Color32::BLACK);
+    }
+
+    #[test]
+    fn attribute_tokens_are_not_colored_as_keywords() {
+        let source = "[[deprecated, maybe_unused]] int value;";
+        assert_eq!(color_at(source, "deprecated", 0), Color32::BLACK);
+        assert_eq!(color_at(source, "int", 0), KEYWORD_COLOR);
     }
 
     #[test]

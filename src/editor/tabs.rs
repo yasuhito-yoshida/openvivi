@@ -1,4 +1,4 @@
-use super::{Action, Document, Editor, Mode};
+use super::{Action, Document, Editor, Mode, Register};
 use eframe::egui::*;
 use std::path::Path;
 
@@ -11,10 +11,41 @@ pub(super) struct Tab {
     pub mode: Mode,
     pub ime: super::input::Composition,
     pub insertion: Option<super::input::InsertSession>,
+    pub operator_change_insert: bool,
+    pub show_line_numbers: LineNumberOption,
     pub selected: bool,
     pub position: (usize, usize),
     pub last_scroll: Vec2,
     pub restore_scroll: Option<Vec2>,
+    pub marks: std::collections::HashMap<char, usize>,
+    pub last_change: Option<NormalChange>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LineNumberOption(pub bool);
+
+impl Default for LineNumberOption {
+    fn default() -> Self {
+        Self(true)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum NormalChange {
+    Delete {
+        count: usize,
+    },
+    Put {
+        before: bool,
+        count: usize,
+        register: Register,
+    },
+    Operator {
+        kind: super::vi::OperatorKind,
+        motion: char,
+        count: usize,
+        inserted: String,
+    },
 }
 impl Tab {
     fn name(&self) -> String {
@@ -43,6 +74,12 @@ impl Editor {
         })
     }
     pub(super) fn switch(&mut self, index: usize) {
+        if index != self.active {
+            self.vi.mark_wait = None;
+            self.vi.yank_wait = None;
+            self.vi.normal_count = None;
+            self.vi.operator_wait = None;
+        }
         if let Some(tab) = self.tabs.get_mut(self.active) {
             tab.ime = Default::default();
         }
@@ -51,16 +88,27 @@ impl Editor {
         self.error.clear();
     }
     pub(super) fn add(&mut self, doc: Document) {
-        self.tabs.push(Tab {
+        let mut tab = Tab {
             doc,
             id: self.next_id,
             ..Default::default()
-        });
+        };
+        tab.show_line_numbers.0 = self.preferences.line_numbers;
+        if tab.doc.path().is_none() && !tab.doc.dirty() {
+            tab.doc.set_encoding(self.preferences.new_encoding);
+            tab.doc.set_crlf(match self.preferences.new_line_ending {
+                super::settings::NewLineEnding::Os => cfg!(windows),
+                super::settings::NewLineEnding::Lf => false,
+                super::settings::NewLineEnding::Crlf => true,
+            });
+        }
+        self.tabs.push(tab);
         self.next_id += 1;
         self.dialog = None;
         self.switch(self.tabs.len() - 1);
     }
     pub(super) fn remove_active(&mut self) {
+        self.sync_file_marks(self.active);
         self.tabs.remove(self.active);
         self.dialog = None;
         if self.tabs.is_empty() {

@@ -175,6 +175,7 @@ fn document_ime_enter_commits_without_newline() {
     let mut e = Editor::default();
     let ctx = Context::default();
     frame(&mut e, &ctx, vec![]);
+    frame(&mut e, &ctx, vec![Event::Text("i".into())]);
     for (reading, candidate) in [("にほん", "日本"), ("ご", "語")] {
         frame(
             &mut e,
@@ -212,6 +213,7 @@ fn document_ime_enter_commits_without_newline() {
 fn shortcuts_menu_and_guards() {
     let mut e = Editor::default();
     let ctx = Context::default();
+    e.tabs[0].mode = Mode::Insert;
     frame(&mut e, &ctx, vec![]);
     frame(&mut e, &ctx, vec![Event::Text("A日本".into())]);
     assert_eq!(e.tabs[0].position, (0, 5));
@@ -239,6 +241,7 @@ fn shortcuts_menu_and_guards() {
 fn macro_replay_is_one_edit() {
     let mut e = Editor::default();
     let ctx = Context::default();
+    e.tabs[0].mode = Mode::Insert;
     frame(&mut e, &ctx, vec![]);
     assert!(!e.enabled(14));
     e.command(&ctx, 13);
@@ -612,6 +615,7 @@ fn ime_body_split_notifications_and_cancel() {
     let ctx = Context::default();
     let mut e = Editor::default();
     frame(&mut e, &ctx, vec![]);
+    frame(&mut e, &ctx, vec![Event::Text("i".into())]);
     frame(&mut e, &ctx, vec![Event::Ime(Preedit("にほん".into()))]);
     frame(&mut e, &ctx, vec![key(Key::Enter, Modifiers::NONE)]);
     frame(&mut e, &ctx, vec![Event::Ime(Commit("日本".into()))]);
@@ -703,6 +707,7 @@ fn ime_focus_round_trip() {
     let _ = draw(&mut e, vec![Event::Ime(Disabled)]);
     assert_eq!(e.agent.input, "日本語漢字A語");
     check_ime(click(&mut e, pos2(180., 220.)));
+    let _ = draw(&mut e, vec![Event::Text("i".into())]);
     check_ime(draw(
         &mut e,
         vec![Event::Ime(Enabled), Event::Ime(Preedit("ご".into()))],

@@ -34,6 +34,33 @@ pub struct Vi {
     query: String,
     back: bool,
     pub magic: bool,
+    pub mark_wait: Option<MarkWait>,
+    pub yank_wait: Option<YankWait>,
+    pub normal_count: Option<String>,
+    pub operator_wait: Option<OperatorWait>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OperatorKind {
+    Delete,
+    Change,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct OperatorWait {
+    pub kind: OperatorKind,
+    pub count: usize,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum YankWait {
+    Count(String),
+    Confirm(usize),
+    Invalid,
+    InvalidY,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MarkWait {
+    Set,
+    Line,
+    Exact,
 }
 impl Default for Vi {
     fn default() -> Self {
@@ -45,6 +72,10 @@ impl Default for Vi {
             query: String::new(),
             back: false,
             magic: true,
+            mark_wait: None,
+            yank_wait: None,
+            normal_count: None,
+            operator_wait: None,
         }
     }
 }

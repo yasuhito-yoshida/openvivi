@@ -336,7 +336,7 @@ mod tests {
             modifiers,
         };
         frame(&mut e, vec![press(Key::Escape, Modifiers::NONE)]);
-        frame(&mut e, vec![press(Key::Z, Modifiers::COMMAND)]);
+        frame(&mut e, vec![Event::Text("u".into())]);
         assert_eq!(e.tabs[0].doc.text, "前後");
         assert_eq!(e.tabs[0].edit.selection, 3..3);
     }

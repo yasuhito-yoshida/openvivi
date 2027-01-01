@@ -29,7 +29,7 @@ const GROUPS: [(&str, Key, &[usize]); 7] = [
     (
         "ファイル(F)",
         Key::F,
-        &[1, 2, 3, 36, 4, 39, 40, 41, 45, 46, 47, 44, 33, 32, 37],
+        &[1, 2, 3, 36, 4, 39, 40, 41, 45, 46, 47, 44, 51, 33, 32, 37],
     ),
     (
         "編集(E)",
@@ -39,7 +39,7 @@ const GROUPS: [(&str, Key, &[usize]); 7] = [
     ("検索(S)", Key::S, &[15, 16, 17, 18, 19, 20, 21, 22, 23]),
     ("表示(V)", Key::V, &[24, 42, 34, 48]),
     ("マクロ(M)", Key::M, &[13, 14]),
-    ("設定(O)", Key::O, &[49]),
+    ("設定(O)", Key::O, &[50, 49]),
     ("ヘルプ(H)", Key::H, &[35]),
 ];
 pub fn shortcut(id: usize) -> &'static str {
@@ -93,6 +93,12 @@ fn label(id: usize) -> &'static str {
     }
     if id == 49 {
         return "カラー設定…";
+    }
+    if id == 50 {
+        return "環境設定…";
+    }
+    if id == 51 {
+        return "文書形式…";
     }
     if id <= 35 {
         NAMES[id - 1]
@@ -507,7 +513,9 @@ fn menus_cover_every_command() {
     ids.sort();
     assert_eq!(
         ids,
-        (1..=42).chain([44, 45, 46, 47, 48, 49]).collect::<Vec<_>>()
+        (1..=42)
+            .chain([44, 45, 46, 47, 48, 49, 50, 51])
+            .collect::<Vec<_>>()
     );
 }
 

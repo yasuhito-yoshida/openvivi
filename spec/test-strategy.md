@@ -83,14 +83,14 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `editor.md` / `document.rs` | 読込・保存、タブ、失敗保持、変更印の一部 | 受け入れIDごとの対応登録、終了・複数タブ・保存失敗マトリクス |
 | `menu.md` / `toolbar.md` | コマンド一覧網羅、主要メニュー描画、キー・アイコンの一部 | 全T/M項目の描画・dispatch・有効条件をデータ駆動で照合。ID↔名称↔メニュー↔アイコン対応を一元確認 |
 | `file-dialogs.md` | 履歴・ピン留め、一覧・形状、マウス・キー操作 | Windows標準とUbuntuポータルはL4。キャンセル/失敗/空一覧の各IDを台帳へ割当 |
-| `vi-mode.md` / 原資料 | 挿入、履歴、検索S1～S3、置換R1～R8 | 受け入れ表の全IDを個別台帳化し、原版未検証とOpenViVi自動確認を区別 |
+| `vi-mode.md` / 原資料 | VI-MODE-START-TEST-01、VI-INS、VI-CMD、VI-SEARCH、VI-SUB、VI-NORMAL-TEST-01～06、VI-NORMAL-OP-TEST-01～06、VI-EX-SET-TEST-01～04 | 起動時NORMALと挿入開始モード、x/count・文字／行レジスターput・Undo/Redo・`.`、演算子、行番号optionの別名・反転・照会・タブ保持・描画を自動確認する。表モード・OS実機確認はpending |
 | `vi-marks-ex.md` | 追加仕様。未実装 | 各VI-MARK/VI-EX-ADDR条件をpending。実装指示後に単体・統合へ移行 |
 | `markdown-viewer.md` | 状態保持、幅、キャッシュ、画像など一部 | MD-A01～A12全件の台帳登録。幅境界、狭幅入力と手動見た目を補完 |
 | `codex-pane.md` | fake/内部状態テストと一部UI、手動CODEX-T | CODEX-A01～A29・AGENT系を全件登録。未実装機能pending、実接続・OS確認はL4 |
-| `settings.md` / S09 | 未実装 | SET-TEST-01～10をpending。実装後に設定ストレージ単体、適用/取消UI、OS別保存へ分割 |
-| `title-bar.md` / S10 | タイトル表示、CRLF/LFなど一部 | TITLE/FORMAT条件を個別登録。文字コード/BOMはpending、ネイティブタイトルバーとDPIはL4 |
+| `settings.md` / S09 | 未実装 | SET-TEST-01～13をpending。実装後に設定ストレージ単体、適用/取消UI、OS別保存へ分割 |
+| `title-bar.md` / S10 | タイトル表示、CRLF/LFなど一部 | TITLE-TEST-01～06、FORMAT-TEST-01～13を追跡。文字コード/BOMはpending、ネイティブタイトルバーとDPIはL4 |
 | `typography.md` / `ui-layout.md` | フォントメタデータ、dialog寸法の一部 | FONT/DIALOG条件を対応づけ、代替フォントと倍率のネイティブ確認をL4へ |
-| `syntax-highlighting.md` / S11 | C17字句、コメント、拡張子の単体テスト | SYNTAX-C-A01～A04を登録。色設定画面、Python/Bash、手動色確認はpending |
+| `syntax-highlighting.md` / S11 | C23キーワード字句、コメント、拡張子の単体テスト | SYNTAX-C-A01～A07を登録。文字列・文字定数・プリプロセッサの個別色確認、色設定画面、Python/Bash、手動色確認はpending |
 | `platforms.md` | 一部Linuxビルド・テスト | Windows/Ubuntuネイティブ、IME、印刷、インストーラー条件はL4。WSLを代替にしない |
 | `ViVi_...`・調査資料 | 根拠記録 | 受け入れ条件でなく参照資料として索引し、原資料観測を実装要件扱いしない |
 
@@ -134,12 +134,12 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `screen.md` | S01～S11の各画面要件、表示の確認項目 | S番号を受け入れIDと混同しない。番号のない確認項目を安定ID化する |
 | `menu.md` | 全T/M項目の動作・有効条件、末尾の番号付き受け入れ確認 | 番号付き確認にIDを付け、T/M表の各行は動作IDとは別にmenu contractとして追跡する |
 | `toolbar.md` | T01～T37の配置・収容・有効状態確認 | 原版図柄の推定確度とOpenViVi受け入れを別列にする |
-| `settings.md` | SET-TEST-01～10 | 未実装中はpending。設定ストレージ、画面操作、OS別保存へ分ける |
-| `title-bar.md` | TITLE-TEST / FORMAT-TEST | 基本タイトルと追加形式を分け、文字コード未実装をpassにしない |
+| `settings.md` | SET-TEST-01～13 | 未実装中はpending。設定ストレージ、画面操作、OS別保存へ分ける |
+| `title-bar.md` | TITLE-TEST-01～06 / FORMAT-TEST-01～13 | 基本タイトルと追加形式を分け、文字コード未実装をpassにしない |
 | `typography.md` / `ui-layout.md` | FONT-04、DIALOG-A、FONT-A | 手元のフォント有無に依存する確認と純粋な共通関数確認を分ける |
 | `file-dialogs.md` | FILE-A、FILE-PIN、FILE-WIN-A、FILE-UBU-A | 標準ダイアログのOS受け入れをegui描画テストで代替しない |
 | `vi-mode.md` | VI-INS、VI-CMD、VI-SEARCH、VI-SUB、受け入れ試験の全行 | ViVi原資料の未検証事項は比較テストpendingまたはreference-onlyにする |
-| `vi-marks-ex.md` | VI-MARK-TEST、VI-EX-ADDR-TEST | 全件pending。機能実装後に単体とUndo/Redoを通した統合へ割り当てる |
+| `vi-marks-ex.md` | VI-MARK-TEST、VI-EX-ADDR-TEST、VI-EX-YANK-TEST | TODO-003の通常登録・移動・キャンセル・タブ分離・Undo/Redo、TODO-004の`:'m,y`・ex yank/put・NORMAL y/yy/count yank/p/P条件・末尾改行直後のEOF貼り付けは自動テスト済み。VI-MARK-TEST-10～12とVI-EX-ADDR-TEST-03～05は設計済み・未実装の受け入れ条件。閉じたファイルの再オープン、範囲外・別文書マーク、OS実機確認はpending |
 | `markdown-viewer.md` | MD-A01～MD-A12 | 基本プレビューと3モード・Codex連携を別実装状態で扱う |
 | `codex-pane.md` | AGENT-A、AGENT-UI-A、CODEX-A、CODEX-T | 自動で扱えるプロトコル/UI条件と、実接続を要する手動条件を明確に分ける |
 | `syntax-highlighting.md` | SYNTAX-A、SYNTAX-C-A | C初期対応済み、カラー設定UI・Python/Bashはpending |

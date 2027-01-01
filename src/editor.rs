@@ -1,14 +1,17 @@
 mod commands;
 mod edit;
 mod ex;
+mod ex_lines;
 mod file_browser;
 mod file_menu;
 mod markdown;
+mod marks;
 mod menu;
 mod printing;
 mod recent;
 mod romaji;
 mod search;
+mod settings;
 mod substitute;
 mod syntax;
 mod tabs;
@@ -41,11 +44,25 @@ enum Action {
     Close,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RegisterKind {
+    Line,
+    Character,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Register {
+    pub text: String,
+    pub kind: RegisterKind,
+}
+
 pub(crate) struct Editor {
     tools: commands::Tools,
     recent: recent::Recent,
     browser: file_browser::Browser,
     vi: vi::Vi,
+    file_marks: std::collections::HashMap<char, marks::FileMark>,
+    ex_register: Option<Register>,
     tabs: Vec<Tab>,
     active: usize,
     next_id: u64,
@@ -60,16 +77,32 @@ pub(crate) struct Editor {
     md_icon: Option<eframe::egui::TextureHandle>,
     codex_icon: Option<eframe::egui::TextureHandle>,
     agent: agent::AgentPane,
+    preferences: settings::Preferences,
+    settings_store: settings::SettingsStore,
+    settings_draft: Option<settings::Preferences>,
+    encoding_retry: Option<PathBuf>,
 }
 
 impl Default for Editor {
     fn default() -> Self {
+        let mut settings_store = settings::SettingsStore::new();
+        let preferences = settings_store.load().unwrap_or_default();
+        let mut initial = Tab::default();
+        initial.show_line_numbers.0 = preferences.line_numbers;
+        initial.doc.set_encoding(preferences.new_encoding);
+        initial.doc.set_crlf(match preferences.new_line_ending {
+            settings::NewLineEnding::Os => cfg!(windows),
+            settings::NewLineEnding::Lf => false,
+            settings::NewLineEnding::Crlf => true,
+        });
         Self {
             tools: Default::default(),
             recent: Default::default(),
             browser: Default::default(),
             vi: Default::default(),
-            tabs: vec![Tab::default()],
+            file_marks: Default::default(),
+            ex_register: None,
+            tabs: vec![initial],
             active: 0,
             next_id: 1,
             reveal: true,
@@ -83,6 +116,10 @@ impl Default for Editor {
             md_icon: None,
             codex_icon: None,
             agent: Default::default(),
+            preferences,
+            settings_store,
+            settings_draft: None,
+            encoding_retry: None,
         }
     }
 }
@@ -107,6 +144,10 @@ impl Editor {
                 self.tools.log.push(format!("読込 {}", path.display()));
                 self.add(doc);
             }
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
+                self.encoding_retry = Some(path.clone());
+                self.error = format!("{} はUTF-8として読めません", path.display());
+            }
             Err(e) => self.error = format!("読込失敗 {} — {e}", path.display()),
         }
     }
@@ -120,8 +161,10 @@ impl Editor {
         }
         let name = path.display().to_string();
         let history_path = path.clone();
+        let previous_path = self.tabs[self.active].doc.path().map(PathBuf::from);
         match self.tabs[self.active].doc.save(path) {
             Ok(()) => {
+                self.update_file_mark_path(previous_path.as_deref(), &history_path);
                 self.error.clear();
                 self.dialog = None;
                 self.remember_file(&history_path);
@@ -292,7 +335,7 @@ impl eframe::App for Editor {
 impl Editor {
     fn window_title(&self) -> String {
         let tab = &self.tabs[self.active];
-        let name = tab
+        let mut name = tab
             .doc
             .path()
             .and_then(|p| p.file_name())
@@ -304,6 +347,41 @@ impl Editor {
                     format!("Untitled {}", tab.id)
                 }
             });
+        if self.preferences.title_full_path_duplicates && tab.doc.path().is_some() {
+            let basename = tab
+                .doc
+                .path()
+                .and_then(|p| p.file_name())
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let duplicates = self
+                .tabs
+                .iter()
+                .filter(|other| {
+                    other
+                        .doc
+                        .path()
+                        .and_then(|p| p.file_name())
+                        .is_some_and(|p| p.to_string_lossy() == basename)
+                })
+                .count()
+                > 1;
+            if duplicates {
+                name = tab.doc.path().unwrap().display().to_string();
+            }
+        }
+        if self.preferences.title_modified && tab.doc.dirty() {
+            name.push('*');
+        }
+        if self.preferences.title_version {
+            name.push_str(&format!(" v{}", env!("CARGO_PKG_VERSION")));
+        }
+        if self.preferences.title_encoding {
+            name.push_str(&format!(" [{}]", tab.doc.encoding.label()));
+        }
+        if self.preferences.title_line_ending {
+            name.push_str(if tab.doc.crlf { " [CRLF]" } else { " [LF]" });
+        }
         format!("{name} - OpenViVi")
     }
 
@@ -400,6 +478,8 @@ impl Editor {
     }
 
     fn draw(&mut self, ctx: &Context) {
+        self.settings_ui(ctx);
+        self.encoding_retry_ui(ctx);
         self.ime_trace_start(ctx);
         ctx.send_viewport_cmd(ViewportCommand::Title(self.window_title()));
         Self::resize_edges(ctx);
@@ -447,6 +527,145 @@ impl Editor {
         self.ime_trace_end(ctx);
         if !self.error.is_empty() && self.tools.log.last() != Some(&self.error) {
             self.tools.log.push(self.error.clone())
+        }
+    }
+
+    fn settings_ui(&mut self, ctx: &Context) {
+        use eframe::egui::*;
+        let Some(mut draft) = self.settings_draft.clone() else {
+            return;
+        };
+        let mut open = true;
+        let mut apply = false;
+        let mut close = false;
+        Window::new("環境設定")
+            .id(Id::new("environment-settings"))
+            .collapsible(false)
+            .resizable(true)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.heading("表示・フォント");
+                ui.checkbox(&mut draft.line_numbers, "行番号を表示");
+                ui.checkbox(&mut draft.title_modified, "タイトルに変更印を表示");
+                ui.checkbox(&mut draft.title_version, "タイトルにバージョンを表示");
+                ui.checkbox(&mut draft.title_encoding, "タイトルに保存文字コードを表示");
+                ui.checkbox(&mut draft.title_line_ending, "タイトルに改行コードを表示");
+                ui.checkbox(
+                    &mut draft.title_full_path_duplicates,
+                    "同名ファイルにフルパスを表示",
+                );
+                ui.separator();
+                ui.heading("新規文書・保存");
+                ComboBox::from_label("保存文字コード")
+                    .selected_text(draft.new_encoding.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut draft.new_encoding,
+                            crate::document::Encoding::Utf8,
+                            "UTF-8",
+                        );
+                        ui.selectable_value(
+                            &mut draft.new_encoding,
+                            crate::document::Encoding::Utf8Bom,
+                            "UTF-8 BOM",
+                        );
+                        ui.selectable_value(
+                            &mut draft.new_encoding,
+                            crate::document::Encoding::ShiftJis,
+                            "Shift_JIS",
+                        );
+                    });
+                ComboBox::from_label("改行形式")
+                    .selected_text(match draft.new_line_ending {
+                        settings::NewLineEnding::Os => "OS標準",
+                        settings::NewLineEnding::Lf => "LF",
+                        settings::NewLineEnding::Crlf => "CRLF",
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut draft.new_line_ending,
+                            settings::NewLineEnding::Os,
+                            "OS標準",
+                        );
+                        ui.selectable_value(
+                            &mut draft.new_line_ending,
+                            settings::NewLineEnding::Lf,
+                            "LF",
+                        );
+                        ui.selectable_value(
+                            &mut draft.new_line_ending,
+                            settings::NewLineEnding::Crlf,
+                            "CRLF",
+                        );
+                    });
+                ui.horizontal(|ui| {
+                    if ui.button("既定値に戻す").clicked() {
+                        draft = settings::Preferences::default();
+                    }
+                    if ui.button("適用").clicked() {
+                        apply = true;
+                    }
+                    if ui.button("OK").clicked() {
+                        apply = true;
+                        close = true;
+                    }
+                    if ui.button("キャンセル").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        self.settings_draft = Some(draft.clone());
+        if apply {
+            match self.settings_store.save(&draft) {
+                Ok(()) => {
+                    draft.apply(self);
+                    self.settings_draft = Some(draft);
+                    self.error.clear();
+                }
+                Err(error) => self.error = format!("設定保存失敗 — {error}"),
+            }
+        }
+        if !open || close {
+            self.settings_draft = None;
+        }
+    }
+
+    fn encoding_retry_ui(&mut self, ctx: &Context) {
+        use eframe::egui::*;
+        let Some(path) = self.encoding_retry.clone() else {
+            return;
+        };
+        let mut open = true;
+        let mut choice = None;
+        Window::new("文字コードを選択")
+            .collapsible(false)
+            .resizable(false)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label(format!(
+                    "{} を開く文字コードを選択してください",
+                    path.display()
+                ));
+                if ui.button("UTF-8で開き直す").clicked() {
+                    choice = Some(crate::document::Encoding::Utf8);
+                }
+                if ui.button("Shift_JISで開き直す").clicked() {
+                    choice = Some(crate::document::Encoding::ShiftJis);
+                }
+                if ui.button("キャンセル").clicked() {
+                    choice = Some(crate::document::Encoding::Utf8Bom);
+                }
+            });
+        if let Some(encoding) = choice {
+            self.encoding_retry = None;
+            if encoding != crate::document::Encoding::Utf8Bom {
+                match Document::load_with_encoding(&path, encoding) {
+                    Ok(doc) => self.add(doc),
+                    Err(error) => self.error = format!("読込失敗 {} — {error}", path.display()),
+                }
+            }
+        } else if !open {
+            self.encoding_retry = None;
         }
     }
 }

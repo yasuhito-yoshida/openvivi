@@ -32,11 +32,11 @@
 | --- | --- | --- |
 | 設定・表示 | [settings.md](settings.md) | 設定項目、既定値、適用・取消、保存形式。設定画面は追加仕様・未実装 |
 | 設定・表示 | [typography.md](typography.md) | 書体、ウェイト、役割別サイズ、フォント確認。共通の基準文書 |
-| 設定・表示 | [syntax-highlighting.md](syntax-highlighting.md) | C17 / Python 3 / Bashの予約語・コメント色、言語判定、カラー設定 |
+| 設定・表示 | [syntax-highlighting.md](syntax-highlighting.md) | C23 / Python 3 / Bashの予約語・コメント色、言語判定、カラー設定 |
 | 文書・保存 | [title-bar.md](title-bar.md) | タイトルバー、文字コード、改行形式、文書形式。基本タイトルバーとex改行変更は実装済み |
 | ファイル | [file-dialogs.md](file-dialogs.md) | ファイル選択、最近のファイル、ピン留め |
-| Vi / ex | [vi-mode.md](vi-mode.md) | INSERT/NORMAL、コマンドライン、検索・置換、対応範囲 |
-| Vi / ex | [vi-marks-ex.md](vi-marks-ex.md) | マーク、マーク管理、マークを使うexアドレス。追加仕様・未実装 |
+| Vi / ex | [vi-mode.md](vi-mode.md) | Vi/Vim互換の製品基準・NORMAL互換表、INSERT/NORMAL、d/c演算子、ex `:set` 行番号option、コマンドライン、検索・置換 |
+| Vi / ex | [vi-marks-ex.md](vi-marks-ex.md) | マーク登録・移動、行単位yank/put、NORMAL yy/count yank/p/Pは基本対応済み。残るマーク管理・s/g/v範囲連携は仕様設計済み、実装未完了 |
 | 表示 | [markdown-viewer.md](markdown-viewer.md) | Markdown表示モード、描画、更新、フォーカス、リンク・画像、Codexとの幅連動 |
 | エージェント | [codex-pane.md](codex-pane.md) | Codexペイン、接続、会話、入力、文書反映、承認と拡張範囲 |
 

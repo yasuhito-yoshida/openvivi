@@ -67,6 +67,7 @@ impl Editor {
             42 => self.markdown_enabled(),
             48 => true,
             49 => false,
+            50 | 51 => true,
             24 if t.markdown.open => false,
             47 => t.doc.path().is_some(),
             45 | 46 => true,
@@ -201,6 +202,8 @@ impl Editor {
                 let _ = self.set_markdown(open);
             }
             48 => self.agent.toggle_view(),
+            50 => self.settings_draft = Some(self.preferences.clone()),
+            51 => self.tools.window = Some(51),
             47 => {
                 if let Some(path) = t.doc.path().map(std::path::PathBuf::from) {
                     self.toggle_file_pin(&path);
@@ -314,6 +317,78 @@ impl Editor {
         }
         match id {
             15 | 18 | 19 => self.search_window(ctx, id),
+            51 => {
+                let mut close = false;
+                Window::new("文書形式").collapsible(false).show(ctx, |ui| {
+                    let t = &mut self.tabs[self.active];
+                    ui.label(format!(
+                        "読込文字コード: {}",
+                        t.doc.read_encoding.map_or("未読込", |e| e.label())
+                    ));
+                    ui.label(format!("保存文字コード: {}", t.doc.encoding.label()));
+                    ui.horizontal(|ui| {
+                        for (enc, label) in [
+                            (crate::document::Encoding::Utf8, "UTF-8"),
+                            (crate::document::Encoding::Utf8Bom, "UTF-8 BOM"),
+                            (crate::document::Encoding::ShiftJis, "Shift_JIS"),
+                        ] {
+                            if ui
+                                .add_enabled(
+                                    !t.locked(),
+                                    Button::new(label).selected(t.doc.encoding == enc),
+                                )
+                                .clicked()
+                            {
+                                t.doc.set_encoding(enc);
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        for (crlf, label) in [(false, "LF"), (true, "CRLF")] {
+                            if ui
+                                .add_enabled(
+                                    !t.locked(),
+                                    Button::new(label).selected(t.doc.crlf == crlf),
+                                )
+                                .clicked()
+                            {
+                                t.doc.set_crlf(crlf);
+                            }
+                        }
+                    });
+                    if let Some(read) = t.doc.read_encoding {
+                        ui.horizontal(|ui| {
+                            for (enc, label) in [
+                                (crate::document::Encoding::Utf8, "UTF-8で再解釈"),
+                                (crate::document::Encoding::ShiftJis, "Shift_JISで再解釈"),
+                            ] {
+                                if ui
+                                    .add_enabled(
+                                        !t.doc.dirty(),
+                                        Button::new(label).selected(read == enc),
+                                    )
+                                    .clicked()
+                                    && let Err(error) = t.doc.reinterpret(enc)
+                                {
+                                    self.error = format!("再解釈失敗 — {error}");
+                                }
+                            }
+                        });
+                    }
+                    if t.doc.mixed_newlines {
+                        ui.colored_label(
+                            Color32::DARK_RED,
+                            "混在改行を検出しました。保存時は選択形式へ統一します。",
+                        );
+                    }
+                    if ui.button("閉じる").clicked() {
+                        close = true;
+                    }
+                });
+                if close {
+                    self.tools.window = None;
+                }
+            }
             32 | 33 => {
                 if self.tools.print.show(ctx, &mut self.error) {
                     self.tools.window = None

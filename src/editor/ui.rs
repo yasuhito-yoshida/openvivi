@@ -32,7 +32,13 @@ impl Editor {
                     )
                     .on_hover_text(&self.error);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label("UTF-8");
+                        let doc = &self.tabs[self.active].doc;
+                        ui.label(format!(
+                            "読込 {} / 保存 {} / {}",
+                            doc.read_encoding.map_or("未読込", |e| e.label()),
+                            doc.encoding.label(),
+                            if doc.crlf { "CRLF" } else { "LF" }
+                        ));
                         ui.separator();
                         ui.label(format!(
                             "全 {} 行",
@@ -60,11 +66,15 @@ impl Editor {
                 }
                 let font = FontId::monospace(crate::appearance::SOURCE_SIZE);
                 let cell = ui.fonts(|f| f.glyph_width(&font, '0'));
-                let digits = (tab.doc.text.matches('\n').count() + 1)
-                    .to_string()
-                    .len()
-                    .max(4);
-                let gutter = 120. + cell * (digits - 4) as f32;
+                let gutter = if tab.show_line_numbers.0 {
+                    let digits = (tab.doc.text.matches('\n').count() + 1)
+                        .to_string()
+                        .len()
+                        .max(4);
+                    120. + cell * (digits - 4) as f32
+                } else {
+                    0.
+                };
                 let full = ui.max_rect();
                 let origin = full.min + vec2(SIDE + gutter, RULER);
                 let area = Rect::from_min_max(origin, full.max);
@@ -263,21 +273,23 @@ impl Editor {
                 }
                 let rows = Rect::from_min_max(pos2(side.right(), view.top()), view.max);
                 let left = painter.with_clip_rect(rows);
-                for (i, row) in out.galley.rows.iter().enumerate() {
-                    let y = base.y + row.rect.center().y;
-                    if y + row.rect.height() < view.top() {
-                        continue;
+                if tab.show_line_numbers.0 {
+                    for (i, row) in out.galley.rows.iter().enumerate() {
+                        let y = base.y + row.rect.center().y;
+                        if y + row.rect.height() < view.top() {
+                            continue;
+                        }
+                        if y - row.rect.height() > view.bottom() {
+                            break;
+                        }
+                        left.text(
+                            pos2(origin.x - 28., y),
+                            Align2::RIGHT_CENTER,
+                            (i + 1).to_string(),
+                            font.clone(),
+                            BLACK,
+                        );
                     }
-                    if y - row.rect.height() > view.bottom() {
-                        break;
-                    }
-                    left.text(
-                        pos2(origin.x - 28., y),
-                        Align2::RIGHT_CENTER,
-                        (i + 1).to_string(),
-                        font.clone(),
-                        BLACK,
-                    );
                 }
                 left.hline(
                     rows.x_range(),
