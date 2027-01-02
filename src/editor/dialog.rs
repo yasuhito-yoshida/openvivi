@@ -87,43 +87,52 @@ impl Editor {
                         );
                     }
                     ui.add(Label::new(RichText::new(&self.error).color(Color32::DARK_RED)).wrap());
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let label = match a {
-                            Action::SaveAs => "保存",
-                            Action::Open => "開く",
-                            Action::Overwrite => "上書き",
-                            _ => "破棄",
-                        };
-                        let ok =
-                            ui.add_enabled(!path || !self.input.is_empty(), Button::new(label));
-                        let cancel = ui.button("キャンセル");
-                        if !path && self.focus {
-                            cancel.request_focus();
-                            self.focus = false;
+                    ui.horizontal(|ui| {
+                        if path {
+                            self.browser.show_filter(ui);
                         }
-                        if cancel.clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
-                            if a == Action::Overwrite {
-                                self.dialog = Some(Action::SaveAs);
-                                self.focus = true;
-                            } else {
-                                self.saving_all = false;
-                                self.dialog = None;
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let button_height = ui.spacing().interact_size.y;
+                            let label = match a {
+                                Action::SaveAs => "保存",
+                                Action::Open => "開く",
+                                Action::Overwrite => "上書き",
+                                _ => "破棄",
+                            };
+                            let ok = ui.add_enabled(
+                                !path || !self.input.is_empty(),
+                                Button::new(label).min_size(vec2(84., button_height)),
+                            );
+                            let cancel =
+                                ui.add_sized(vec2(112., button_height), Button::new("キャンセル"));
+                            if !path && self.focus {
+                                cancel.request_focus();
+                                self.focus = false;
                             }
-                            self.error.clear()
-                        } else if ok.clicked() || enter && !self.input.is_empty() {
-                            if path && self.browser.resolve(&self.input).is_dir() {
-                                let folder = self.browser.resolve(&self.input);
-                                match self.browser.navigate(folder) {
-                                    Ok(()) => {
-                                        self.input.clear();
-                                        self.error.clear()
-                                    }
-                                    Err(e) => self.error = e,
+                            if cancel.clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                                if a == Action::Overwrite {
+                                    self.dialog = Some(Action::SaveAs);
+                                    self.focus = true;
+                                } else {
+                                    self.saving_all = false;
+                                    self.dialog = None;
                                 }
-                            } else {
-                                self.run(a, ctx)
+                                self.error.clear()
+                            } else if ok.clicked() || enter && !self.input.is_empty() {
+                                if path && self.browser.resolve(&self.input).is_dir() {
+                                    let folder = self.browser.resolve(&self.input);
+                                    match self.browser.navigate(folder) {
+                                        Ok(()) => {
+                                            self.input.clear();
+                                            self.error.clear()
+                                        }
+                                        Err(e) => self.error = e,
+                                    }
+                                } else {
+                                    self.run(a, ctx)
+                                }
                             }
-                        }
+                        });
                     });
                 })
                 .map(|response| response.response.rect)
