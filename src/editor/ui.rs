@@ -6,7 +6,8 @@ const SIDE: f32 = 44.;
 const BLACK: Color32 = Color32::BLACK;
 
 impl Editor {
-    pub(super) fn status(&self, ctx: &Context) {
+    pub(super) fn status(&mut self, ctx: &Context) {
+        let mut source_mode = self.tabs[self.active].source_mode;
         TopBottomPanel::bottom("status")
             .exact_height(crate::appearance::row_height(ctx).max(32.))
             .frame(
@@ -15,6 +16,9 @@ impl Editor {
                     .inner_margin(Margin::symmetric(8, 2)),
             )
             .show(ctx, |ui| {
+                if self.color_settings_open {
+                    ui.disable();
+                }
                 ui.horizontal_centered(|ui| {
                     ui.label(if self.tabs[self.active].mode == Mode::Normal {
                         "NORMAL"
@@ -27,6 +31,19 @@ impl Editor {
                     if self.tabs[self.active].edit.rect {
                         ui.label("矩形");
                     }
+                    ComboBox::from_id_salt("source-language-mode")
+                        .selected_text(format!("言語: {}", source_mode.label()))
+                        .show_ui(ui, |ui| {
+                            for mode in [
+                                super::tabs::SourceMode::Auto,
+                                super::tabs::SourceMode::None,
+                                super::tabs::SourceMode::C,
+                                super::tabs::SourceMode::Python,
+                                super::tabs::SourceMode::Bash,
+                            ] {
+                                ui.selectable_value(&mut source_mode, mode, mode.label());
+                            }
+                        });
                     ui.add(
                         Label::new(RichText::new(&self.error).color(Color32::DARK_RED)).truncate(),
                     )
@@ -53,10 +70,17 @@ impl Editor {
                     });
                 });
             });
+        self.tabs[self.active].source_mode = source_mode;
     }
     pub(super) fn body(&mut self, ctx: &Context) {
         let blocked = self.blocked();
         let playing = self.tools.play.is_some();
+        let syntax_colors = self.preferences.syntax_colors;
+        let source_size = f32::from(self.preferences.editor_size);
+        let show_ruler = self.preferences.ruler;
+        let show_eof = self.preferences.eof_marker;
+        let show_current_line = self.preferences.current_line;
+        let ruler_height = if show_ruler { RULER } else { 0. };
         let tab = &mut self.tabs[self.active];
         CentralPanel::default()
             .frame(Frame::NONE.fill(Color32::WHITE))
@@ -64,7 +88,7 @@ impl Editor {
                 if blocked {
                     ui.disable()
                 }
-                let font = FontId::monospace(crate::appearance::SOURCE_SIZE);
+                let font = FontId::monospace(source_size);
                 let cell = ui.fonts(|f| f.glyph_width(&font, '0'));
                 let gutter = if tab.show_line_numbers.0 {
                     let digits = (tab.doc.text.matches('\n').count() + 1)
@@ -76,7 +100,7 @@ impl Editor {
                     0.
                 };
                 let full = ui.max_rect();
-                let origin = full.min + vec2(SIDE + gutter, RULER);
+                let origin = full.min + vec2(SIDE + gutter, ruler_height);
                 let area = Rect::from_min_max(origin, full.max);
                 let painter = ui.painter().clone();
                 let side = Rect::from_min_size(full.min, vec2(SIDE, full.height()));
@@ -114,14 +138,16 @@ impl Editor {
                             .show(ui, |ui| {
                                 let source_path = tab.doc.path().map(|path| path.to_path_buf());
                                 let mut layout = |ui: &Ui, text: &str, wrap_width: f32| {
-                                    if let Some(path) = source_path.as_deref()
-                                        && let Some(job) = super::syntax::source_layout_job(
-                                            path,
-                                            text,
-                                            font.clone(),
-                                            wrap_width,
-                                        )
-                                    {
+                                    if let Some(job) = super::syntax::source_layout_job_for(
+                                        source_path
+                                            .as_deref()
+                                            .unwrap_or_else(|| std::path::Path::new("")),
+                                        tab.source_mode.override_name(),
+                                        text,
+                                        font.clone(),
+                                        wrap_width,
+                                        &syntax_colors,
+                                    ) {
                                         ui.fonts(|fonts| fonts.layout_job(job))
                                     } else {
                                         ui.fonts(|fonts| {
@@ -162,7 +188,10 @@ impl Editor {
                                 };
                                 let mut table = String::new();
                                 if tab.edit.table {
-                                    table = super::edit::table_text(&tab.doc.text);
+                                    table = super::edit::table_text(
+                                        &tab.doc.text,
+                                        tab.effective_tab_width(),
+                                    );
                                 }
                                 let mut view = if tab.edit.table {
                                     table.as_str()
@@ -209,14 +238,16 @@ impl Editor {
                                     .galley
                                     .pos_from_cursor(&out.galley.end())
                                     .translate(out.galley_pos.to_vec2());
-                                let eof = ui.painter().text(
-                                    end.left_center(),
-                                    Align2::LEFT_CENTER,
-                                    "[EOF]",
-                                    font.clone(),
-                                    Color32::BLUE,
-                                );
-                                ui.expand_to_include_rect(eof);
+                                if show_eof {
+                                    let eof = ui.painter().text(
+                                        end.left_center(),
+                                        Align2::LEFT_CENTER,
+                                        "[EOF]",
+                                        font.clone(),
+                                        Color32::BLUE,
+                                    );
+                                    ui.expand_to_include_rect(eof);
+                                }
                                 out
                             })
                     })
@@ -264,7 +295,10 @@ impl Editor {
                         ((caret.left() - base.x) / cell).round() as usize
                     } else {
                         let index = super::edit::byte(&tab.doc.text, range.primary.ccursor.index);
-                        super::edit::width(tab.doc.text[..index].rsplit('\n').next().unwrap())
+                        super::edit::width_with_tab(
+                            tab.doc.text[..index].rsplit('\n').next().unwrap(),
+                            tab.effective_tab_width(),
+                        )
                     },
                 );
                 if tab.position != position {
@@ -291,43 +325,47 @@ impl Editor {
                         );
                     }
                 }
-                left.hline(
-                    rows.x_range(),
-                    caret.bottom() - 0.5,
-                    Stroke::new(1_f32, Color32::RED),
-                );
-                let ruler = painter.with_clip_rect(Rect::from_min_max(
-                    pos2(origin.x, full.top()),
-                    view.right_top(),
-                ));
-                let mid = origin.y - RULER / 2.;
-                ruler.hline(view.x_range(), mid, rule);
-                let first = ((origin.x - base.x) / cell).floor() as usize;
-                for n in first..=first + (view.width() / cell).ceil() as usize {
-                    let x = base.x + n as f32 * cell;
-                    if n > 0 && n % 10 == 0 {
-                        ruler.rect_filled(
-                            Rect::from_center_size(pos2(x, mid), vec2(cell + 5., RULER)),
-                            0.,
-                            Color32::from_gray(192),
-                        );
-                        ruler.text(
-                            pos2(x, mid),
-                            Align2::CENTER_CENTER,
-                            ((n / 10) % 10).to_string(),
-                            font.clone(),
-                            BLACK,
-                        );
-                    } else {
-                        let h = if n % 5 == 0 { 6. } else { 2. };
-                        ruler.vline(x, mid - h..=mid + h, rule);
-                    }
+                if show_current_line {
+                    left.hline(
+                        rows.x_range(),
+                        caret.bottom() - 0.5,
+                        Stroke::new(1_f32, Color32::RED),
+                    );
                 }
-                ruler.rect_filled(
-                    Rect::from_min_size(pos2(caret.left(), full.top()), vec2(cell, RULER / 2.)),
-                    0.,
-                    Color32::DARK_GRAY,
-                );
+                if show_ruler {
+                    let ruler = painter.with_clip_rect(Rect::from_min_max(
+                        pos2(origin.x, full.top()),
+                        view.right_top(),
+                    ));
+                    let mid = origin.y - RULER / 2.;
+                    ruler.hline(view.x_range(), mid, rule);
+                    let first = ((origin.x - base.x) / cell).floor() as usize;
+                    for n in first..=first + (view.width() / cell).ceil() as usize {
+                        let x = base.x + n as f32 * cell;
+                        if n > 0 && n % 10 == 0 {
+                            ruler.rect_filled(
+                                Rect::from_center_size(pos2(x, mid), vec2(cell + 5., RULER)),
+                                0.,
+                                Color32::from_gray(192),
+                            );
+                            ruler.text(
+                                pos2(x, mid),
+                                Align2::CENTER_CENTER,
+                                ((n / 10) % 10).to_string(),
+                                font.clone(),
+                                BLACK,
+                            );
+                        } else {
+                            let h = if n % 5 == 0 { 6. } else { 2. };
+                            ruler.vline(x, mid - h..=mid + h, rule);
+                        }
+                    }
+                    ruler.rect_filled(
+                        Rect::from_min_size(pos2(caret.left(), full.top()), vec2(cell, RULER / 2.)),
+                        0.,
+                        Color32::DARK_GRAY,
+                    );
+                }
             });
     }
 }

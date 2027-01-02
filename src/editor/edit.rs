@@ -20,20 +20,21 @@ pub struct Editing {
 pub fn byte(s: &str, n: usize) -> usize {
     s.char_indices().nth(n).map_or(s.len(), |x| x.0)
 }
-pub fn width(s: &str) -> usize {
-    s.chars().fold(0, |x, c| x + advance(c, x))
+pub fn width_with_tab(s: &str, tab_width: usize) -> usize {
+    s.chars()
+        .fold(0, |x, c| x + advance(c, x, tab_width.max(1)))
 }
-fn advance(c: char, x: usize) -> usize {
+fn advance(c: char, x: usize, tab_width: usize) -> usize {
     if c == '\t' {
-        4 - x % 4
+        tab_width - x % tab_width
     } else {
         c.width().unwrap_or(0)
     }
 }
-fn edge(s: &str, col: usize, right: bool) -> usize {
+fn edge_with_tab(s: &str, col: usize, right: bool, tab_width: usize) -> usize {
     let mut x = 0;
     for (i, c) in s.char_indices() {
-        let next = x + advance(c, x);
+        let next = x + advance(c, x, tab_width.max(1));
         if next > col {
             return if right && x < col {
                 i + c.len_utf8()
@@ -45,14 +46,14 @@ fn edge(s: &str, col: usize, right: bool) -> usize {
     }
     s.len()
 }
-pub fn table_text(s: &str) -> String {
+pub fn table_text(s: &str, tab_width: usize) -> String {
     let mut sizes = Vec::new();
     for line in s.lines() {
         for (i, part) in line.split('\t').enumerate() {
             if sizes.len() <= i {
                 sizes.push(0)
             }
-            sizes[i] = sizes[i].max(width(part));
+            sizes[i] = sizes[i].max(width_with_tab(part, tab_width));
         }
     }
     s.split('\n')
@@ -64,7 +65,13 @@ pub fn table_text(s: &str) -> String {
                 }
                 out.push_str(c);
                 out.push_str(
-                    &" ".repeat(sizes.get(i).copied().unwrap_or(0).saturating_sub(width(c))),
+                    &" ".repeat(
+                        sizes
+                            .get(i)
+                            .copied()
+                            .unwrap_or(0)
+                            .saturating_sub(width_with_tab(c, tab_width)),
+                    ),
                 );
             }
             out
@@ -73,6 +80,11 @@ pub fn table_text(s: &str) -> String {
         .join("\n")
 }
 impl Tab {
+    #[cfg(test)]
+    pub fn lines_command(&mut self, ctx: &Context, id: usize) {
+        self.lines_command_with(ctx, id, 80, 4, 4);
+    }
+
     pub fn locked(&self) -> bool {
         self.edit.readonly || self.edit.table
     }
@@ -155,7 +167,14 @@ impl Tab {
                 .count();
         start..end
     }
-    pub fn lines_command(&mut self, ctx: &Context, id: usize) {
+    pub fn lines_command_with(
+        &mut self,
+        ctx: &Context,
+        id: usize,
+        alignment_width: usize,
+        indent_width: usize,
+        tab_width: usize,
+    ) {
         let mut r = self.line_range();
         let mut lines = self
             .doc
@@ -178,15 +197,19 @@ impl Tab {
             _ => {
                 for line in &mut lines[r.clone()] {
                     let raw = line.trim_matches([' ', '\t']);
-                    let pad = 80usize.saturating_sub(width(raw));
+                    let pad = alignment_width.saturating_sub(width_with_tab(raw, tab_width));
                     *line = match id {
                         30 => line
                             .strip_prefix('\t')
                             .unwrap_or_else(|| {
-                                &line[line.bytes().take(4).take_while(|&b| b == 32).count()..]
+                                &line[line
+                                    .bytes()
+                                    .take(indent_width)
+                                    .take_while(|&b| b == 32)
+                                    .count()..]
                             })
                             .into(),
-                        31 => format!("    {line}"),
+                        31 => format!("{}{line}", " ".repeat(indent_width)),
                         _ if raw.is_empty() => String::new(),
                         _ => format!(
                             "{}{raw}",
@@ -207,7 +230,8 @@ impl Tab {
     pub fn blocks(&self) -> Vec<Range<usize>> {
         let s = &self.doc.text;
         let r = &self.edit.selection;
-        let col = |i: usize| width(s[..i].rsplit('\n').next().unwrap());
+        let tab_width = self.effective_tab_width();
+        let col = |i: usize| width_with_tab(s[..i].rsplit('\n').next().unwrap(), tab_width);
         let (a, b) = (col(r.start), col(r.end));
         let mut offset = s[..r.start].rfind('\n').map_or(0, |p| p + 1);
         let mut blocks = vec![];
@@ -215,8 +239,8 @@ impl Tab {
             if offset > r.end {
                 break;
             }
-            let start = edge(line, a.min(b), false);
-            let end = edge(line, a.max(b), true);
+            let start = edge_with_tab(line, a.min(b), false, tab_width);
+            let end = edge_with_tab(line, a.max(b), true, tab_width);
             blocks.push(offset + start..offset + end);
             offset += line.len() + 1;
         }
@@ -235,8 +259,9 @@ impl Tab {
                 lines.resize(row + i + 1, String::new())
             }
             let s = &mut lines[row + i];
-            s.push_str(&" ".repeat(col.saturating_sub(width(s))));
-            s.insert_str(edge(s, col, false), part);
+            let tab_width = self.effective_tab_width();
+            s.push_str(&" ".repeat(col.saturating_sub(width_with_tab(s, tab_width))));
+            s.insert_str(edge_with_tab(s, col, false, tab_width), part);
         }
         let at = self.edit.selection.start;
         self.change(ctx, lines.join("\n"), at..at)

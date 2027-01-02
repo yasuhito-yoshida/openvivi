@@ -1,0 +1,189 @@
+use super::*;
+
+#[test]
+fn file_dialog_geometry_stays_stable() {
+    for (width, size) in [(1600., 16.), (1600., 24.), (360., 16.), (360., 24.)] {
+        let ctx = Context::default();
+        crate::appearance::configure(&ctx);
+        ctx.style_mut(|style| {
+            for kind in [
+                eframe::egui::TextStyle::Body,
+                eframe::egui::TextStyle::Button,
+            ] {
+                style
+                    .text_styles
+                    .insert(kind, eframe::egui::FontId::proportional(size));
+            }
+        });
+        let mut e = Editor::default();
+        e.request(Action::Open, &ctx);
+        let mut samples = Vec::new();
+        for n in 0..121 {
+            let mut geometry = None;
+            let _ = ctx.run(
+                RawInput {
+                    time: Some(n as f64 / 60.),
+                    screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(width, 900.))),
+                    ..Default::default()
+                },
+                |ctx| geometry = e.show_dialog(ctx),
+            );
+            samples.push(geometry.unwrap());
+        }
+        let a = samples[2];
+        let b = samples[120];
+        assert!(
+            (a.width() - b.width()).abs() <= 1.,
+            "width {width} font {size}: {a:?} -> {b:?}"
+        );
+        assert!(
+            (a.left() - b.left()).abs() <= 1.,
+            "position {width} font {size}: {a:?} -> {b:?}"
+        );
+        assert!(
+            b.width() <= 1200_f32.min(width - 32.) + 1.,
+            "bounds {width} font {size}: {b:?}"
+        );
+        assert!(
+            b.left() >= 15. && b.right() <= width - 15.,
+            "screen {width} font {size}: {b:?}"
+        );
+    }
+}
+
+#[test]
+fn dialog_reopens_centered_with_fixed_size() {
+    use eframe::egui::PointerButton;
+    let ctx = Context::default();
+    crate::appearance::configure(&ctx);
+    let mut e = Editor::default();
+    e.ask(Action::Open);
+    let draw = |e: &mut Editor, events| {
+        let mut rect = None;
+        let _ = ctx.run(
+            RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1600., 900.))),
+                ..Default::default()
+            },
+            |ctx| rect = e.show_dialog(ctx),
+        );
+        rect
+    };
+    for _ in 0..3 {
+        draw(&mut e, vec![]);
+    }
+    let initial = draw(&mut e, vec![]).unwrap();
+    let start = initial.left_top() + vec2(120., 16.);
+    draw(
+        &mut e,
+        vec![
+            Event::PointerMoved(start),
+            Event::PointerButton {
+                pos: start,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    let end = start + vec2(80., 50.);
+    draw(&mut e, vec![Event::PointerMoved(end)]);
+    draw(
+        &mut e,
+        vec![Event::PointerButton {
+            pos: end,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    let moved = draw(&mut e, vec![]).unwrap();
+    assert!((moved.left() - initial.left()).abs() > 30.);
+    assert!((moved.top() - initial.top()).abs() > 20.);
+    assert!((moved.width() - initial.width()).abs() <= 1.);
+    assert!((moved.height() - initial.height()).abs() <= 1.);
+    e.dialog = None;
+    draw(&mut e, vec![]);
+    e.ask(Action::Open);
+    draw(&mut e, vec![]);
+    let reopened = draw(&mut e, vec![]).unwrap();
+    assert!((initial.center().x - reopened.center().x).abs() <= 1.);
+    assert!((initial.center().y - reopened.center().y).abs() <= 1.);
+    assert!((initial.width() - reopened.width()).abs() <= 1.);
+    assert!((initial.height() - reopened.height()).abs() <= 1.);
+}
+
+#[test]
+fn file_dialog_stays_inside_after_zoom_and_host_resize() {
+    for zoom in [1., 1.25, 1.5, 2.] {
+        let ctx = Context::default();
+        crate::appearance::configure(&ctx);
+        ctx.set_zoom_factor(zoom);
+        let mut e = Editor::default();
+        e.ask(Action::Open);
+        let mut last = None;
+        for n in 0..100 {
+            let width = if n < 40 { 1600. } else { 360. };
+            let mut rect = None;
+            let mut screen = Rect::NOTHING;
+            let _ = ctx.run(
+                RawInput {
+                    time: Some(n as f64 / 60.),
+                    screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(width, 900.))),
+                    ..Default::default()
+                },
+                |ctx| {
+                    rect = e.show_dialog(ctx);
+                    screen = ctx.screen_rect();
+                },
+            );
+            let rect = rect.unwrap();
+            if n == 45 {
+                last = Some(rect);
+            }
+            if n > 45 {
+                assert!(
+                    (last.unwrap().width() - rect.width()).abs() <= 1.,
+                    "zoom {zoom}"
+                );
+                assert!(
+                    rect.left() >= screen.left() + 15. && rect.right() <= screen.right() - 15.,
+                    "zoom {zoom} screen {screen:?} rect {rect:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn normal_height_file_dialog_keeps_name_and_action_visible() {
+    let ctx = Context::default();
+    crate::appearance::configure(&ctx);
+    let mut e = Editor::default();
+    e.ask(Action::Open);
+    for step in 0..3 {
+        let output = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1100., 760.))),
+                ..Default::default()
+            },
+            |ctx| {
+                let _ = e.show_dialog(ctx);
+            },
+        );
+        if step < 2 {
+            continue;
+        }
+        for label in ["ファイル名 / パス", "キャンセル"] {
+            assert!(
+                output.shapes.iter().any(|s| match &s.shape {
+                    eframe::egui::epaint::Shape::Text(t) =>
+                        t.galley.job.text == label && s.clip_rect.contains(t.pos),
+                    _ => false,
+                }),
+                "visible control: {label}"
+            );
+        }
+    }
+}

@@ -13,6 +13,25 @@ pub fn ui_size(ctx: &Context) -> f32 {
         .get(&TextStyle::Body)
         .map_or(UI_SIZE, |font| font.size.max(UI_SIZE))
 }
+pub fn apply_sizes(ctx: &Context, ui_size: u8) {
+    let size = f32::from(ui_size);
+    ctx.style_mut(|style| {
+        for (kind, font_size) in [
+            (TextStyle::Body, size),
+            (TextStyle::Button, size),
+            (TextStyle::Small, size),
+            (TextStyle::Heading, size + 4.),
+        ] {
+            style
+                .text_styles
+                .insert(kind, FontId::proportional(font_size));
+        }
+        style.text_styles.insert(
+            TextStyle::Monospace,
+            FontId::monospace(MARKDOWN_SIZE + size - UI_SIZE),
+        );
+    });
+}
 pub fn markdown_size(ctx: &Context) -> f32 {
     MARKDOWN_SIZE + ui_size(ctx) - UI_SIZE
 }

@@ -1,4 +1,4 @@
-use super::{Editor, Tab, edit::width};
+use super::{Editor, Tab};
 use eframe::egui::*;
 use regex::{Regex, RegexBuilder};
 use std::{
@@ -11,27 +11,6 @@ use std::{
     },
 };
 
-#[derive(Clone)]
-struct Hit {
-    path: Option<PathBuf>,
-    tab: u64,
-    line: usize,
-    col: usize,
-    excerpt: String,
-    span: Range<usize>,
-}
-enum Update {
-    Found(Hit),
-    Skipped(String),
-    Visited,
-}
-struct Job {
-    rx: mpsc::Receiver<Update>,
-    stop: Arc<AtomicBool>,
-    files: usize,
-    skipped: usize,
-}
-#[derive(Default)]
 pub struct Search {
     pub query: String,
     replace: String,
@@ -41,6 +20,7 @@ pub struct Search {
     case: bool,
     regex: bool,
     no_wrap: bool,
+    tab_width: usize,
     hits: Vec<Hit>,
     pub panel: usize,
     index: usize,
@@ -48,36 +28,34 @@ pub struct Search {
     confirm: Option<usize>,
     last: Option<(u64, usize)>,
 }
-fn matches(
-    re: &Regex,
-    text: &str,
-    tab: u64,
-    path: Option<PathBuf>,
-    mut emit: impl FnMut(Hit) -> bool,
-) {
-    let mut start = 0;
-    let mut line = 0;
-    for m in re.find_iter(text) {
-        while let Some(p) = text[start..m.start()].find('\n') {
-            line += 1;
-            start += p + 1
-        }
-        let end = text[m.end()..]
-            .find('\n')
-            .map_or(text.len(), |p| p + m.end());
-        if !emit(Hit {
-            tab,
-            path: path.clone(),
-            line,
-            col: width(&text[start..m.start()]),
-            excerpt: text[start..end].to_owned(),
-            span: m.range(),
-        }) {
-            break;
+impl Default for Search {
+    fn default() -> Self {
+        Self {
+            query: String::new(),
+            replace: String::new(),
+            folder: String::new(),
+            pattern: String::new(),
+            recursive: false,
+            case: false,
+            regex: false,
+            no_wrap: false,
+            tab_width: 4,
+            hits: Vec::new(),
+            panel: 0,
+            index: 0,
+            job: None,
+            confirm: None,
+            last: None,
         }
     }
 }
 impl Search {
+    pub fn set_defaults(&mut self, case: bool, wrap: bool, regex: bool, tab_width: usize) {
+        self.case = case;
+        self.no_wrap = !wrap;
+        self.regex = regex;
+        self.tab_width = tab_width.max(1);
+    }
     pub fn available(&self, id: usize) -> bool {
         match id {
             21 => self.index > 0,
@@ -159,64 +137,6 @@ impl Search {
         let m = hit.ok_or("該当なし")?;
         self.last = Some((t.id, m.start()));
         t.select(ctx, m.range());
-        Ok(())
-    }
-    fn grep(&mut self, re: Regex) -> Result<(), String> {
-        let root = PathBuf::from(&self.folder);
-        if !root.is_dir() {
-            return Err("フォルダーが見つかりません".into());
-        }
-        let mask = glob::Pattern::new(&self.pattern).map_err(|e| e.to_string())?;
-        let recursive = self.recursive;
-        let (tx, rx) = mpsc::sync_channel(256);
-        let stop = Arc::new(AtomicBool::new(false));
-        let cancel = stop.clone();
-        std::thread::spawn(move || {
-            let mut dirs = vec![root];
-            while let Some(dir) = dirs.pop() {
-                let entries = match std::fs::read_dir(dir) {
-                    Ok(e) => e,
-                    Err(e) => {
-                        let _ = tx.send(Update::Skipped(e.to_string()));
-                        continue;
-                    }
-                };
-                for entry in entries.flatten() {
-                    if cancel.load(Ordering::Relaxed) {
-                        return;
-                    }
-                    let path = entry.path();
-                    if path.is_symlink() {
-                        continue;
-                    }
-                    if recursive && path.is_dir() {
-                        dirs.push(path);
-                        continue;
-                    }
-                    if !path.is_file() || !mask.matches(&entry.file_name().to_string_lossy()) {
-                        continue;
-                    }
-                    if tx.send(Update::Visited).is_err() {
-                        return;
-                    }
-                    match std::fs::read_to_string(&path) {
-                        Ok(text) => matches(&re, &text, 0, Some(path), |hit| {
-                            !cancel.load(Ordering::Relaxed) && tx.send(Update::Found(hit)).is_ok()
-                        }),
-                        Err(e) => {
-                            let _ = tx.send(Update::Skipped(format!("{}: {e}", path.display())));
-                        }
-                    }
-                }
-            }
-        });
-        self.reset();
-        self.job = Some(Job {
-            rx,
-            stop,
-            files: 0,
-            skipped: 0,
-        });
         Ok(())
     }
     fn reset(&mut self) {
@@ -305,7 +225,7 @@ impl Editor {
                             }
                             if ui.button("すべて検索").clicked() {
                                 s.reset();
-                                matches(&re, &t.doc.text, t.id, None, |h| {
+                                matches(&re, &t.doc.text, t.id, None, s.tab_width, |h| {
                                     s.hits.push(h);
                                     true
                                 });
@@ -398,7 +318,10 @@ impl Editor {
         let t = &mut self.tabs[self.active];
         let valid = t.doc.text.get(..h.span.start).is_some_and(|p| {
             p.bytes().filter(|&b| b == 10).count() == h.line
-                && width(p.rsplit('\n').next().unwrap()) == h.col
+                && super::edit::width_with_tab(
+                    p.rsplit('\n').next().unwrap(),
+                    t.effective_tab_width(),
+                ) == h.col
         }) && t.doc.text.get(h.span.clone()).is_some()
             && t.doc
                 .text
@@ -571,3 +494,6 @@ mod tests {
         std::fs::remove_dir(root).unwrap();
     }
 }
+
+mod grep;
+use grep::{Hit, Job, Update, matches};

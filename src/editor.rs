@@ -1,6 +1,7 @@
 mod commands;
 mod edit;
 mod ex;
+mod ex_address;
 mod ex_lines;
 mod file_browser;
 mod file_menu;
@@ -16,8 +17,13 @@ mod substitute;
 mod syntax;
 mod tabs;
 mod vi;
+mod vi_operator;
+mod vi_put;
+mod vi_repeat;
 #[cfg(test)]
 mod vi_tests;
+mod vi_yank;
+mod window;
 use tabs::Tab;
 mod agent;
 mod dialog;
@@ -79,6 +85,14 @@ pub(crate) struct Editor {
     preferences: settings::Preferences,
     settings_store: settings::SettingsStore,
     settings_draft: Option<settings::Preferences>,
+    settings_category: usize,
+    settings_recovery_confirm: bool,
+    settings_history_confirm: bool,
+    color_settings_open: bool,
+    color_draft: Option<[[eframe::egui::Color32; 7]; 3]>,
+    color_defined: [[eframe::egui::Color32; 7]; 3],
+    color_language: usize,
+    color_category: usize,
     encoding_retry: Option<PathBuf>,
     dialog_generation: u64,
 }
@@ -86,24 +100,42 @@ pub(crate) struct Editor {
 impl Default for Editor {
     fn default() -> Self {
         let mut settings_store = settings::SettingsStore::new();
-        let preferences = if cfg!(test) {
-            settings::Preferences::default()
+        let (preferences, settings_error) = if cfg!(test) {
+            (settings::Preferences::default(), String::new())
         } else {
-            settings_store.load().unwrap_or_default()
+            match settings_store.load() {
+                Ok(preferences) => (preferences, settings_store.warnings().join("; ")),
+                Err(error) => (settings::Preferences::default(), error.to_string()),
+            }
         };
         let mut initial = Tab::default();
         initial.show_line_numbers.0 = preferences.line_numbers;
+        initial.display_tab_width = usize::from(preferences.tab_width);
+        initial.mode = if preferences.start_normal {
+            Mode::Normal
+        } else {
+            Mode::Insert
+        };
         initial.doc.set_encoding(preferences.new_encoding);
         initial.doc.set_crlf(match preferences.new_line_ending {
             settings::NewLineEnding::Os => cfg!(windows),
             settings::NewLineEnding::Lf => false,
             settings::NewLineEnding::Crlf => true,
         });
+        let mut vi = vi::Vi::default();
+        vi.magic = preferences.vi_magic;
+        let mut tools = commands::Tools::default();
+        tools.search.set_defaults(
+            preferences.case_sensitive,
+            preferences.search_wrap,
+            preferences.gui_regex,
+            usize::from(preferences.tab_width),
+        );
         Self {
-            tools: Default::default(),
+            tools,
             recent: Default::default(),
             browser: Default::default(),
-            vi: Default::default(),
+            vi,
             file_marks: Default::default(),
             ex_register: None,
             tabs: vec![initial],
@@ -111,7 +143,7 @@ impl Default for Editor {
             next_id: 1,
             reveal: true,
             saving_all: false,
-            error: String::new(),
+            error: settings_error,
             dialog: None,
             input: String::new(),
             focus: false,
@@ -120,9 +152,17 @@ impl Default for Editor {
             md_icon: None,
             codex_icon: None,
             agent: Default::default(),
+            color_defined: preferences.syntax_colors,
             preferences,
             settings_store,
             settings_draft: None,
+            settings_category: 0,
+            settings_recovery_confirm: false,
+            settings_history_confirm: false,
+            color_settings_open: false,
+            color_draft: None,
+            color_language: 0,
+            color_category: 0,
             encoding_retry: None,
             dialog_generation: 0,
         }
@@ -263,6 +303,7 @@ impl Editor {
 }
 impl eframe::App for Editor {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        crate::appearance::apply_sizes(ctx, self.preferences.ui_size);
         if ctx.input(|i| i.viewport().close_requested())
             && self.tabs.iter().any(|t| t.doc.dirty())
             && !self.closing
@@ -340,7 +381,7 @@ impl Editor {
         };
         // Use a generous logical-pixel hit strip so the borderless window is
         // still easy to resize on high-DPI displays and with small pointers.
-        let direction = resize_direction(pos, rect, 14.);
+        let direction = window::resize_direction(pos, rect, 14.);
         if let Some(direction) = direction {
             let cursor = match direction {
                 ResizeDirection::NorthWest | ResizeDirection::SouthEast => CursorIcon::ResizeNwSe,
@@ -422,6 +463,7 @@ impl Editor {
 
     fn draw(&mut self, ctx: &Context) {
         self.settings_ui(ctx);
+        self.color_settings_ui(ctx);
         self.encoding_retry_ui(ctx);
         self.ime_trace_start(ctx);
         ctx.send_viewport_cmd(ViewportCommand::Title(self.window_title()));
@@ -471,167 +513,5 @@ impl Editor {
         if !self.error.is_empty() && self.tools.log.last() != Some(&self.error) {
             self.tools.log.push(self.error.clone())
         }
-    }
-
-    fn settings_ui(&mut self, ctx: &Context) {
-        use eframe::egui::*;
-        let Some(mut draft) = self.settings_draft.clone() else {
-            return;
-        };
-        let mut open = true;
-        let mut apply = false;
-        let mut close = false;
-        Window::new("環境設定")
-            .id(Id::new("environment-settings"))
-            .collapsible(false)
-            .resizable(true)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.heading("表示・フォント");
-                ui.checkbox(&mut draft.line_numbers, "行番号を表示");
-                ui.checkbox(&mut draft.title_modified, "タイトルに変更印を表示");
-                ui.checkbox(&mut draft.title_version, "タイトルにバージョンを表示");
-                ui.checkbox(&mut draft.title_encoding, "タイトルに保存文字コードを表示");
-                ui.checkbox(&mut draft.title_line_ending, "タイトルに改行コードを表示");
-                ui.checkbox(
-                    &mut draft.title_full_path_duplicates,
-                    "同名ファイルにフルパスを表示",
-                );
-                ui.separator();
-                ui.heading("新規文書・保存");
-                ComboBox::from_label("保存文字コード")
-                    .selected_text(draft.new_encoding.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut draft.new_encoding,
-                            crate::document::Encoding::Utf8,
-                            "UTF-8",
-                        );
-                        ui.selectable_value(
-                            &mut draft.new_encoding,
-                            crate::document::Encoding::Utf8Bom,
-                            "UTF-8 BOM",
-                        );
-                        ui.selectable_value(
-                            &mut draft.new_encoding,
-                            crate::document::Encoding::ShiftJis,
-                            "Shift_JIS",
-                        );
-                    });
-                ComboBox::from_label("改行形式")
-                    .selected_text(match draft.new_line_ending {
-                        settings::NewLineEnding::Os => "OS標準",
-                        settings::NewLineEnding::Lf => "LF",
-                        settings::NewLineEnding::Crlf => "CRLF",
-                    })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut draft.new_line_ending,
-                            settings::NewLineEnding::Os,
-                            "OS標準",
-                        );
-                        ui.selectable_value(
-                            &mut draft.new_line_ending,
-                            settings::NewLineEnding::Lf,
-                            "LF",
-                        );
-                        ui.selectable_value(
-                            &mut draft.new_line_ending,
-                            settings::NewLineEnding::Crlf,
-                            "CRLF",
-                        );
-                    });
-                ui.horizontal(|ui| {
-                    if ui.button("既定値に戻す").clicked() {
-                        draft = settings::Preferences::default();
-                    }
-                    if ui.button("適用").clicked() {
-                        apply = true;
-                    }
-                    if ui.button("OK").clicked() {
-                        apply = true;
-                        close = true;
-                    }
-                    if ui.button("キャンセル").clicked() {
-                        close = true;
-                    }
-                });
-            });
-        self.settings_draft = Some(draft.clone());
-        if apply {
-            match self.settings_store.save(&draft) {
-                Ok(()) => {
-                    draft.apply(self);
-                    self.settings_draft = Some(draft);
-                    self.error.clear();
-                }
-                Err(error) => self.error = format!("設定保存失敗 — {error}"),
-            }
-        }
-        if !open || close {
-            self.settings_draft = None;
-        }
-    }
-
-    fn encoding_retry_ui(&mut self, ctx: &Context) {
-        use eframe::egui::*;
-        let Some(path) = self.encoding_retry.clone() else {
-            return;
-        };
-        let mut open = true;
-        let mut choice = None;
-        Window::new("文字コードを選択")
-            .collapsible(false)
-            .resizable(false)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label(format!(
-                    "{} を開く文字コードを選択してください",
-                    path.display()
-                ));
-                if ui.button("UTF-8で開き直す").clicked() {
-                    choice = Some(crate::document::Encoding::Utf8);
-                }
-                if ui.button("Shift_JISで開き直す").clicked() {
-                    choice = Some(crate::document::Encoding::ShiftJis);
-                }
-                if ui.button("キャンセル").clicked() {
-                    choice = Some(crate::document::Encoding::Utf8Bom);
-                }
-            });
-        if let Some(encoding) = choice {
-            self.encoding_retry = None;
-            if encoding != crate::document::Encoding::Utf8Bom {
-                match Document::load_with_encoding(&path, encoding) {
-                    Ok(doc) => self.add(doc),
-                    Err(error) => self.error = format!("読込失敗 {} — {error}", path.display()),
-                }
-            }
-        } else if !open {
-            self.encoding_retry = None;
-        }
-    }
-}
-
-fn resize_direction(
-    pos: eframe::egui::Pos2,
-    rect: eframe::egui::Rect,
-    edge: f32,
-) -> Option<eframe::egui::ResizeDirection> {
-    use eframe::egui::ResizeDirection::*;
-    let west = pos.x <= rect.left() + edge;
-    let east = pos.x >= rect.right() - edge;
-    let north = pos.y <= rect.top() + edge;
-    let south = pos.y >= rect.bottom() - edge;
-    match (north, south, west, east) {
-        (true, _, true, _) => Some(NorthWest),
-        (true, _, _, true) => Some(NorthEast),
-        (_, true, true, _) => Some(SouthWest),
-        (_, true, _, true) => Some(SouthEast),
-        (true, _, _, _) => Some(North),
-        (_, true, _, _) => Some(South),
-        (_, _, true, _) => Some(West),
-        (_, _, _, true) => Some(East),
-        _ => None,
     }
 }

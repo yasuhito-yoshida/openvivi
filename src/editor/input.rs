@@ -209,7 +209,8 @@ impl Tab {
                 }
             }
             'j' | 'k' => {
-                let col = super::edit::width(&self.doc.text[a..p]);
+                let col =
+                    super::edit::width_with_tab(&self.doc.text[a..p], self.effective_tab_width());
                 let row = if key == 'j' {
                     if b == self.doc.text.len() {
                         return;
@@ -228,7 +229,7 @@ impl Tab {
                 let mut at = row;
                 for (i, c) in self.doc.text[row..end].char_indices() {
                     let w = if c == '\t' {
-                        4 - x % 4
+                        self.effective_tab_width() - x % self.effective_tab_width()
                     } else {
                         unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)
                     };

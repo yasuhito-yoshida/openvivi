@@ -34,7 +34,12 @@ impl Tools {
 }
 impl Editor {
     pub(super) fn blocked(&self) -> bool {
-        self.dialog.is_some() || self.tools.window.is_some() || self.tools.block || self.vi.active()
+        self.dialog.is_some()
+            || self.tools.window.is_some()
+            || self.color_settings_open
+            || self.tools.block
+            || self.vi.active()
+            || self.settings_draft.is_some()
     }
     pub(super) fn checked(&self, id: usize) -> bool {
         let e = &self.tabs[self.active].edit;
@@ -55,6 +60,9 @@ impl Editor {
     }
     pub(super) fn enabled(&self, id: usize) -> bool {
         let t = &self.tabs[self.active];
+        if self.color_settings_open || self.settings_draft.is_some() {
+            return false;
+        }
         let edit = !t.locked();
         let insert = t.mode == Mode::Insert;
         if self.tools.play.is_some() {
@@ -66,7 +74,7 @@ impl Editor {
         match id {
             42 => self.markdown_enabled(),
             48 => true,
-            49 => false,
+            49 => true,
             50 | 51 => true,
             24 if t.markdown.open => false,
             47 => t.doc.path().is_some(),
@@ -105,6 +113,8 @@ impl Editor {
         if !self.enabled(id)
             || self.dialog.is_some()
             || self.tools.window.is_some()
+            || self.color_settings_open
+            || self.settings_draft.is_some()
             || self.vi.active()
         {
             return;
@@ -160,7 +170,13 @@ impl Editor {
                 if self.tools.recording {
                     self.tools.steps.push(Step::Format(id))
                 }
-                t.lines_command(ctx, id)
+                t.lines_command_with(
+                    ctx,
+                    id,
+                    usize::from(self.preferences.alignment_width),
+                    usize::from(self.preferences.indent_width),
+                    usize::from(self.preferences.tab_width),
+                )
             }
             13 => {
                 self.tools.recording = !self.tools.recording;
@@ -202,6 +218,11 @@ impl Editor {
                 let _ = self.set_markdown(open);
             }
             48 => self.agent.toggle_view(),
+            49 => {
+                self.color_draft = Some(self.preferences.syntax_colors);
+                self.color_defined = self.preferences.syntax_colors;
+                self.color_settings_open = true;
+            }
             50 => self.settings_draft = Some(self.preferences.clone()),
             51 => self.tools.window = Some(51),
             47 => {
@@ -243,7 +264,13 @@ impl Editor {
             }
             match self.tools.steps[n].clone() {
                 Step::Events(events) => ctx.input_mut(|i| i.events = events),
-                Step::Format(id) => t.lines_command(ctx, id),
+                Step::Format(id) => t.lines_command_with(
+                    ctx,
+                    id,
+                    usize::from(self.preferences.alignment_width),
+                    usize::from(self.preferences.indent_width),
+                    usize::from(self.preferences.tab_width),
+                ),
             }
             self.tools.play = Some((n + 1, old, len));
             ctx.request_repaint();

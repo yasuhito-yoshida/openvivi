@@ -87,10 +87,10 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `vi-marks-ex.md` | 追加仕様。未実装 | 各VI-MARK/VI-EX-ADDR条件をpending。実装指示後に単体・統合へ移行 |
 | `markdown-viewer.md` | 状態保持、幅、キャッシュ、画像など一部 | MD-A01～A12全件の台帳登録。幅境界、狭幅入力と手動見た目を補完 |
 | `codex-pane.md` | fake/内部状態テストと一部UI、手動CODEX-T | CODEX-A01～A29・AGENT系を全件登録。未実装機能pending、実接続・OS確認はL4 |
-| `settings.md` / S09 | 未実装 | SET-TEST-01～13をpending。実装後に設定ストレージ単体、適用/取消UI、OS別保存へ分割 |
+| `settings.md` / S09 | 実装済み・受入確認待ち | 設定ストレージ11件と画面寸法・UIサイズのeguiテスト、全体テストは合格。TODO11-TEST-01/03のキー操作、06/11の失敗注入、08のOS別GUI、09の設定画面からの履歴消去、12の狭幅での折り返し視認は未確認 |
 | `title-bar.md` / S10 | タイトル表示、CRLF/LFなど一部 | TITLE-TEST-01～06、FORMAT-TEST-01～13を追跡。文字コード/BOMはpending、ネイティブタイトルバーとDPIはL4 |
 | `typography.md` / `ui-layout.md` | フォントメタデータ、dialog寸法の一部 | FONT/DIALOG条件を対応づけ、代替フォントと倍率のネイティブ確認をL4へ |
-| `syntax-highlighting.md` / S11 | C23キーワード字句、コメント、拡張子の単体テスト | SYNTAX-C-A01～A07を登録。文字列・文字定数・プリプロセッサの個別色確認、色設定画面、Python/Bash、手動色確認はpending |
+| syntax-highlighting.md | SYNTAX-A、SYNTAX-C-A、SYNTAX-A10～A20 | 字句・演算子の最長一致・色設定保存・言語上書き・SYNTAX-A16～A19とA20の保存経路を自動確認。A12/A13/A15/A20のS11 GUI受け入れはTODO-019、OS別実機確認はPLATFORM-GAP-001/002でpending |
 | `platforms.md` | 一部Linuxビルド・テスト | Windows/Ubuntuネイティブ、IME、印刷、インストーラー条件はL4。WSLを代替にしない |
 | `ViVi_...`・調査資料 | 根拠記録 | 受け入れ条件でなく参照資料として索引し、原資料観測を実装要件扱いしない |
 
@@ -139,10 +139,10 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `typography.md` / `ui-layout.md` | FONT-04、DIALOG-A、FONT-A | 手元のフォント有無に依存する確認と純粋な共通関数確認を分ける |
 | `file-dialogs.md` | FILE-A、FILE-PIN、FILE-POS-A | OS標準ファイルピッカーを使用せず、内蔵ダイアログの配置・寸法・再表示をegui描画テストと各OS GUIで確認する |
 | `vi-mode.md` | VI-INS、VI-CMD、VI-SEARCH、VI-SUB、受け入れ試験の全行 | ViVi原資料の未検証事項は比較テストpendingまたはreference-onlyにする |
-| `vi-marks-ex.md` | VI-MARK-TEST、VI-EX-ADDR-TEST、VI-EX-YANK-TEST | TODO-003の通常登録・移動・キャンセル・タブ分離・Undo/Redo、TODO-004の`:'m,y`・ex yank/put・NORMAL y/yy/count yank/p/P条件・末尾改行直後のEOF貼り付けは自動テスト済み。VI-MARK-TEST-10～12とVI-EX-ADDR-TEST-03～05は設計済み・未実装の受け入れ条件。閉じたファイルの再オープン、範囲外・別文書マーク、OS実機確認はpending |
+| `vi-marks-ex.md` | VI-MARK-TEST、VI-EX-ADDR-TEST、VI-EX-YANK-TEST | DONE-009の通常登録・移動・キャンセル・タブ分離・Undo/Redo、DONE-010の`:'m,y`・ex yank/put・NORMAL y/yy/count yank/p/P条件・末尾改行直後のEOF貼り付けは自動確認済み。TODO-016のVI-MARK-TEST-13/14は実装済み動作の回帰テスト待ち。TODO-017（旧TODO4-TEST-01～07）はex管理と範囲拡張の未実装条件 |
 | `markdown-viewer.md` | MD-A01～MD-A12 | 基本プレビューと3モード・Codex連携を別実装状態で扱う |
 | `codex-pane.md` | AGENT-A、AGENT-UI-A、CODEX-A、CODEX-T | 自動で扱えるプロトコル/UI条件と、実接続を要する手動条件を明確に分ける |
-| `syntax-highlighting.md` | SYNTAX-A、SYNTAX-C-A | C初期対応済み、カラー設定UI・Python/Bashはpending |
+| syntax-highlighting.md | SYNTAX-A、SYNTAX-C-A、SYNTAX-A10～A20 | 字句・演算子の最長一致・色設定保存・言語上書き・SYNTAX-A16～A19とA20の保存経路を自動確認。A12/A13/A15/A20のS11 GUI受け入れはTODO-019、OS別実機確認はPLATFORM-GAP-001/002でpending |
 | `ViVi_4.03.005_検索置換仕様書.md` | 原版観測S1～S3 / R1～R8 | 原資料自身の観測再現とOpenViVi実装適合を別々の検証列に置く |
 | `vivi-compat-investigation.md` | 比較結果の追跡事項 | 根拠の調査記録であり、独立機能の受け入れ条件にはしない |
 | `dialog-investigation.md`、`markdown-demo.md`、図版・README | 根拠・fixture・入口文書 | 機能テスト台帳には登録しない。リンク・fixture存在はL0で確認する |

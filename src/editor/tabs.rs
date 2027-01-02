@@ -19,6 +19,39 @@ pub(super) struct Tab {
     pub restore_scroll: Option<Vec2>,
     pub marks: std::collections::HashMap<char, usize>,
     pub last_change: Option<NormalChange>,
+    pub source_mode: SourceMode,
+    pub display_tab_width: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SourceMode {
+    #[default]
+    Auto,
+    None,
+    C,
+    Python,
+    Bash,
+}
+
+impl SourceMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "自動",
+            Self::None => "なし",
+            Self::C => "C",
+            Self::Python => "Python",
+            Self::Bash => "Bash",
+        }
+    }
+    pub fn override_name(self) -> Option<&'static str> {
+        match self {
+            Self::Auto => None,
+            Self::None => Some("none"),
+            Self::C => Some("c"),
+            Self::Python => Some("python"),
+            Self::Bash => Some("bash"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -48,6 +81,14 @@ pub(super) enum NormalChange {
     },
 }
 impl Tab {
+    pub fn effective_tab_width(&self) -> usize {
+        if self.display_tab_width == 0 {
+            4
+        } else {
+            self.display_tab_width
+        }
+    }
+
     fn name(&self) -> String {
         if let Some(name) = self.doc.path().and_then(Path::file_name) {
             name.to_string_lossy().into_owned()
@@ -94,6 +135,23 @@ impl Editor {
             ..Default::default()
         };
         tab.show_line_numbers.0 = self.preferences.line_numbers;
+        tab.display_tab_width = usize::from(self.preferences.tab_width);
+        tab.mode = if self.preferences.start_normal {
+            Mode::Normal
+        } else {
+            Mode::Insert
+        };
+        if tab
+            .doc
+            .path()
+            .and_then(Path::extension)
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")
+            })
+        {
+            tab.markdown.open = self.preferences.markdown_open_on_file_open;
+        }
         if tab.doc.path().is_none() && !tab.doc.dirty() {
             tab.doc.set_encoding(self.preferences.new_encoding);
             tab.doc.set_crlf(match self.preferences.new_line_ending {
