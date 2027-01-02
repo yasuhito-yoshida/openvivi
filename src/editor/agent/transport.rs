@@ -6,6 +6,7 @@ impl AgentPane {
         if self.connected {
             return;
         }
+        self.load_sessions();
         let resuming = self.thread_id.is_some();
         if !resuming {
             self.thread_cwd = Some(normalize_cwd(requested_cwd));
@@ -108,6 +109,9 @@ impl AgentPane {
         } else {
             self.status = "未接続".into();
         }
+        if let Some(thread_id) = self.thread_id.clone() {
+            self.remember_conversation(&thread_id, None);
+        }
         self.connected = false;
         self.pending.clear();
         self.approvals.clear();
@@ -143,6 +147,9 @@ impl AgentPane {
                             "20秒以内に成功・拒否応答がありません。サーバーで開始済みの可能性があります",
                             "結果未確定として会話状態を確認してください。重複防止のため自動再送しません",
                         );
+                        if let Some(thread_id) = self.thread_id.clone() {
+                            self.remember_conversation(&thread_id, None);
+                        }
                     }
                     PendingKind::Interrupt { .. } => {
                         self.turn_state = TurnState::Unknown;

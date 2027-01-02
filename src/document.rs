@@ -36,6 +36,13 @@ pub(crate) struct Document {
 }
 
 impl Document {
+    pub(crate) fn new_for_path(path: PathBuf) -> Self {
+        Self {
+            path: Some(path),
+            ..Default::default()
+        }
+    }
+
     pub fn load(path: &Path) -> io::Result<Self> {
         let bytes = fs::read(path)?;
         let encoding = if bytes.starts_with(&[0xef, 0xbb, 0xbf]) {
@@ -184,6 +191,16 @@ impl Document {
         self.text != self.saved
             || self.crlf != self.saved_crlf
             || self.encoding != self.saved_encoding
+    }
+
+    pub(crate) fn disk_matches_loaded_version(&self) -> io::Result<bool> {
+        let Some(path) = self.path.as_deref() else {
+            return Ok(true);
+        };
+        match self.original_bytes.as_deref() {
+            Some(original) => Ok(fs::read(path)? == original),
+            None => Ok(!path.exists()),
+        }
     }
 }
 

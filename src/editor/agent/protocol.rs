@@ -56,7 +56,7 @@ impl AgentPane {
         }
         true
     }
-    pub(super) fn send_prompt(&mut self) {
+    pub(super) fn send_prompt(&mut self, attachments: &[attachments::Attachment]) {
         if !self.connected || self.thread_id.is_none() || self.turn_state != TurnState::Idle {
             return;
         }
@@ -65,22 +65,31 @@ impl AgentPane {
             return;
         }
         let thread_id = self.thread_id.clone().unwrap_or_default();
+        let mut full_prompt = prompt.clone();
+        for attachment in attachments {
+            full_prompt.push_str(&format!(
+                "\n\n--- {} ---\n{}\n--- 添付終わり ---",
+                attachment.label, attachment.text
+            ));
+        }
         let Some(_) = self.request(
             "turn/start",
-            serde_json::json!({
-                "threadId": thread_id,
-                "input": [{"type": "text", "text": prompt}]
-            }),
+            start_turn_params(&thread_id, &prompt, attachments),
             PendingKind::StartTurn {
-                prompt: prompt.clone(),
+                prompt: full_prompt,
             },
             REQUEST_TIMEOUT,
         ) else {
             return;
         };
         self.input.clear();
+        self.attach_current_file = false;
+        self.attach_selection = false;
         self.turn_state = TurnState::Starting;
         self.status = "送信中".into();
+        if let Some(thread_id) = self.thread_id.clone() {
+            self.remember_conversation(&thread_id, None);
+        }
     }
     pub(super) fn interrupt(&mut self) {
         let (Some(thread_id), Some(turn_id)) =
@@ -153,4 +162,18 @@ impl AgentPane {
             REQUEST_TIMEOUT,
         );
     }
+}
+
+pub(super) fn start_turn_params(
+    thread_id: &str,
+    prompt: &str,
+    attachments: &[attachments::Attachment],
+) -> serde_json::Value {
+    let mut input = vec![serde_json::json!({"type":"text", "text":prompt})];
+    input.extend(attachments.iter().map(|attachment| attachment.input_item()));
+    serde_json::json!({
+        "threadId": thread_id,
+        "input": input,
+        "sandboxPolicy": {"type":"readOnly", "access":{"type":"fullAccess"}}
+    })
 }

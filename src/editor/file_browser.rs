@@ -1321,7 +1321,9 @@ mod tests {
         let ctx = Context::default();
         let mut editor = Editor::default();
         editor.ask(Action::Open);
-        editor.browser.navigate(std::env::temp_dir()).unwrap();
+        let temp = std::env::temp_dir();
+        fs::create_dir_all(&temp).unwrap();
+        editor.browser.navigate(temp).unwrap();
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200., 800.))),
             ..Default::default()

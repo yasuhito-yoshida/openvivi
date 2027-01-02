@@ -474,6 +474,37 @@ impl Editor {
         Self::resize_edges(ctx);
         self.title_bar(ctx);
         self.agent.show(ctx, &mut self.tabs[self.active]);
+        if self.agent.has_pending_change_apply() {
+            let original_active = self.tabs.get(self.active).map(|tab| tab.id);
+            for (path, kind) in self.agent.selected_change_targets() {
+                if self.find_path(&path).is_some() {
+                    continue;
+                }
+                if path.is_file() {
+                    match Document::load(&path) {
+                        Ok(doc) => {
+                            self.remember_file(&path);
+                            self.add(doc);
+                        }
+                        Err(error) => {
+                            self.error =
+                                format!("差分対象 {} を開けません — {error}", path.display());
+                        }
+                    }
+                } else if matches!(kind.as_str(), "add" | "create")
+                    && path.parent().is_some_and(|parent| parent.is_dir())
+                {
+                    self.add(Document::new_for_path(path.clone()));
+                    self.remember_file(&path);
+                }
+            }
+            if let Some(id) = original_active
+                && let Some(index) = self.tabs.iter().position(|tab| tab.id == id)
+            {
+                self.active = index;
+            }
+            self.agent.apply_selected_changes(ctx, &mut self.tabs);
+        }
         if self.agent.input_focused {
             ctx.input_mut(|input| {
                 input.events.retain(|event| {

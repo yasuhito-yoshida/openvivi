@@ -2,6 +2,79 @@ use super::errors::{diagnostic, format_app_server_error, format_turn_error};
 use super::*;
 
 impl AgentPane {
+    pub(super) fn collect_live_file_changes(&mut self, value: &serde_json::Value) {
+        let params = &value["params"];
+        if params
+            .get("threadId")
+            .and_then(|thread| thread.as_str())
+            .is_some_and(|thread| self.thread_id.as_deref() != Some(thread))
+            || params
+                .get("turnId")
+                .and_then(|turn| turn.as_str())
+                .is_some_and(|turn| self.current_turn_id.as_deref() != Some(turn))
+        {
+            return;
+        }
+        if let Some(item) = params.get("item") {
+            self.collect_file_changes(item);
+        }
+    }
+
+    pub(super) fn restore_thread_messages(&mut self, turns: &[serde_json::Value]) {
+        self.changes.clear();
+        let mut restored = Vec::new();
+        for turn in turns.iter().rev() {
+            let Some(items) = turn.get("items").and_then(|items| items.as_array()) else {
+                continue;
+            };
+            for item in items {
+                match item.get("type").and_then(|value| value.as_str()) {
+                    Some("userMessage") => {
+                        let text = item
+                            .get("content")
+                            .and_then(|content| content.as_array())
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|content| {
+                                content.get("text").and_then(|text| text.as_str())
+                            })
+                            .collect::<Vec<_>>()
+                            .join("");
+                        if !text.is_empty() {
+                            restored.push(ChatMessage {
+                                role: MessageRole::User,
+                                text,
+                            });
+                        }
+                    }
+                    Some("agentMessage") => {
+                        if let Some(text) = item.get("text").and_then(|text| text.as_str())
+                            && !text.is_empty()
+                            && item.get("phase").and_then(|phase| phase.as_str())
+                                != Some("commentary")
+                        {
+                            restored.push(ChatMessage {
+                                role: MessageRole::Assistant,
+                                text: text.to_owned(),
+                            });
+                        }
+                    }
+                    Some("fileChange") => {
+                        let previous_len = self.changes.len();
+                        self.collect_file_changes(item);
+                        for change in self.changes.iter_mut().skip(previous_len) {
+                            change.selected = false;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if !restored.is_empty() {
+            self.messages = restored;
+        }
+    }
+
     pub(super) fn handle_line(&mut self, line: &str) {
         let value: serde_json::Value = match serde_json::from_str(line) {
             Ok(value) => value,
@@ -80,6 +153,7 @@ impl AgentPane {
                     .or_else(|| result.pointer("/threadId").and_then(|v| v.as_str()));
                 if let Some(thread_id) = thread_id {
                     self.thread_id = Some(thread_id.to_owned());
+                    self.remember_conversation(thread_id, None);
                     self.status = if self.turn_state == TurnState::Unknown {
                         "会話を再開しました。直前のターン結果を確認してください".into()
                     } else {
@@ -102,6 +176,7 @@ impl AgentPane {
                     .or_else(|| result.pointer("/threadId").and_then(|v| v.as_str()));
                 if let Some(thread_id) = thread_id {
                     self.thread_id = Some(thread_id.to_owned());
+                    self.remember_conversation(thread_id, None);
                     self.status = "再接続後のターン状態を確認中".into();
                     self.request(
                         "thread/read",
@@ -117,25 +192,73 @@ impl AgentPane {
                 }
             }
             PendingKind::ReadThread => {
+                if let Some(name) = result
+                    .pointer("/thread/name")
+                    .and_then(|value| value.as_str())
+                    && let Some(thread_id) = self.thread_id.clone()
+                {
+                    self.remember_conversation(&thread_id, Some(name));
+                }
                 let thread_id = self.thread_id.clone().unwrap_or_default();
+                self.history_turns.clear();
+                self.history_pages = 0;
                 self.request(
                     "thread/turns/list",
                     serde_json::json!({
                         "threadId": thread_id,
-                        "limit": 10,
+                        "limit": 50,
                         "sortDirection": "desc",
-                        "itemsView": "summary"
+                        "itemsView": "full",
+                        "cursor": null
                     }),
                     PendingKind::ReadTurns,
                     REQUEST_TIMEOUT,
                 );
             }
             PendingKind::ReadTurns => {
-                let turns = result.get("data").and_then(|v| v.as_array());
-                let matched = turns.and_then(|turns| {
-                    turns.iter().find(|turn| {
-                        turn.get("id").and_then(|v| v.as_str()) == self.current_turn_id.as_deref()
-                    })
+                if let Some(turns) = result.get("data").and_then(|v| v.as_array()) {
+                    self.history_turns.extend(turns.iter().cloned());
+                }
+                self.history_pages += 1;
+                if let Some(cursor) = result.get("nextCursor").and_then(|value| value.as_str())
+                    && !cursor.is_empty()
+                    && self.history_pages < 100
+                {
+                    let thread_id = self.thread_id.clone().unwrap_or_default();
+                    self.request(
+                        "thread/turns/list",
+                        serde_json::json!({
+                            "threadId": thread_id,
+                            "limit": 50,
+                            "sortDirection": "desc",
+                            "itemsView": "full",
+                            "cursor": cursor
+                        }),
+                        PendingKind::ReadTurns,
+                        REQUEST_TIMEOUT,
+                    );
+                    return;
+                }
+                if self.history_pages >= 100
+                    && result
+                        .get("nextCursor")
+                        .and_then(|value| value.as_str())
+                        .is_some()
+                {
+                    self.turn_state = TurnState::Unknown;
+                    self.status = diagnostic(
+                        "会話履歴／thread/turns/list",
+                        "会話履歴が100ページを超えたため、末尾まで取得できませんでした",
+                        "会話履歴の一部を表示しました。ターン状態は再確認してください",
+                    );
+                    let partial = std::mem::take(&mut self.history_turns);
+                    self.restore_thread_messages(&partial);
+                    return;
+                }
+                let turns = std::mem::take(&mut self.history_turns);
+                self.restore_thread_messages(&turns);
+                let matched = turns.iter().find(|turn| {
+                    turn.get("id").and_then(|v| v.as_str()) == self.current_turn_id.as_deref()
                 });
                 if let Some(turn) = matched {
                     let turn_status = turn
@@ -181,8 +304,17 @@ impl AgentPane {
                         "再開した会話に対象ターンが見つかりません",
                         "結果未確定として扱います。会話履歴を確認し、指示を自動再送しません",
                     );
+                } else if self.turn_state == TurnState::Unknown {
+                    self.status = diagnostic(
+                        "会話状態照会／thread/turns/list",
+                        "前回の送信結果が未確定ですが、照合できるターンIDがありません",
+                        "会話履歴を確認してください。新しい指示は利用者が明示確認した場合だけ送信します",
+                    );
                 } else if self.turn_state == TurnState::Idle {
                     self.status = "接続済み".into();
+                }
+                if let Some(thread_id) = self.thread_id.clone() {
+                    self.remember_conversation(&thread_id, None);
                 }
             }
             PendingKind::StartTurn { prompt } => {
@@ -193,6 +325,9 @@ impl AgentPane {
                 if let Some(turn_id) = turn_id {
                     self.answer = None;
                     self.current_turn_id = Some(turn_id.to_owned());
+                    if let Some(thread_id) = self.thread_id.clone() {
+                        self.remember_conversation(&thread_id, None);
+                    }
                     self.add_message(MessageRole::User, prompt);
                     self.add_message(MessageRole::Assistant, String::new());
                     self.turn_state = TurnState::Running;
@@ -204,6 +339,9 @@ impl AgentPane {
                         "ターン結果未確定。会話状態を確認してください。",
                     );
                     self.protocol_error("ターン送信／turn/start", "成功応答にターンIDがありません。送信結果は未確定のため自動再送しません。会話状態を確認してください");
+                    if let Some(thread_id) = self.thread_id.clone() {
+                        self.remember_conversation(&thread_id, None);
+                    }
                 }
             }
             PendingKind::Interrupt { turn_id } => {
@@ -238,6 +376,9 @@ impl AgentPane {
             PendingKind::StartTurn { prompt } => {
                 self.failed_prompt = Some(prompt);
                 self.turn_state = TurnState::Idle;
+                if let Some(thread_id) = self.thread_id.clone() {
+                    self.remember_conversation(&thread_id, None);
+                }
             }
             PendingKind::Interrupt { .. } => self.turn_state = TurnState::Unknown,
             PendingKind::Initialize | PendingKind::StartThread | PendingKind::ResumeThread => {
@@ -261,12 +402,21 @@ impl AgentPane {
             "thread/started" => {
                 if let Some(id) = value.pointer("/params/thread/id").and_then(|v| v.as_str()) {
                     self.thread_id = Some(id.to_owned());
+                    self.remember_conversation(
+                        id,
+                        value
+                            .pointer("/params/thread/name")
+                            .and_then(|v| v.as_str()),
+                    );
                 }
             }
             "turn/started" => {
                 if let Some(turn) = value.pointer("/params/turn") {
                     if let Some(id) = turn.get("id").and_then(|v| v.as_str()) {
                         self.current_turn_id = Some(id.to_owned());
+                        if let Some(thread_id) = self.thread_id.clone() {
+                            self.remember_conversation(&thread_id, None);
+                        }
                     }
                     self.turn_state = TurnState::Running;
                     self.status = self.turn_state.label().into();
@@ -275,11 +425,15 @@ impl AgentPane {
             "item/agentMessage/delta" | "item/completed" => {
                 self.track_answer(value, method);
                 if method == "item/completed" {
+                    self.collect_live_file_changes(value);
                     return;
                 }
                 if let Some(delta) = value.pointer("/params/delta").and_then(|v| v.as_str()) {
                     self.append_assistant_delta(delta);
                 }
+            }
+            "item/started" => {
+                self.collect_live_file_changes(value);
             }
             "turn/completed" => {
                 let turn = value.pointer("/params/turn");
@@ -301,8 +455,12 @@ impl AgentPane {
                             .and_then(|v| v.as_str())
                             .is_none_or(|thread| thread == answer.thread);
                 }
+                self.remember_completed_answer();
                 self.turn_state = TurnState::Idle;
                 self.current_turn_id = None;
+                if let Some(thread_id) = self.thread_id.clone() {
+                    self.remember_conversation(&thread_id, None);
+                }
                 self.status = match terminal {
                     "interrupted" => "ターンを中断しました".into(),
                     "failed" => {
@@ -343,6 +501,53 @@ impl AgentPane {
         }
         let params = value.get("params").cloned().unwrap_or_default();
         let is_command = method == "item/commandExecution/requestApproval";
+        if !is_command {
+            let decision = params
+                .get("availableDecisions")
+                .and_then(|value| value.as_array())
+                .and_then(|decisions| {
+                    ["decline", "cancel"].into_iter().find(|candidate| {
+                        decisions
+                            .iter()
+                            .any(|value| value.as_str() == Some(candidate))
+                    })
+                })
+                .unwrap_or("decline");
+            let has_decision = params
+                .get("availableDecisions")
+                .and_then(|value| value.as_array())
+                .is_none_or(|decisions| {
+                    decisions
+                        .iter()
+                        .any(|value| value.as_str() == Some(decision))
+                });
+            if !has_decision {
+                self.send_server_error(
+                    &id,
+                    -32600,
+                    "OpenViViはCodexによる直接ファイル変更を許可せず、差分案をアプリ内で確認します",
+                );
+                self.status = "Codex側の直接変更を拒否しました。差分案を確認してください".into();
+                return;
+            }
+            let response = serde_json::json!({
+                "jsonrpc": "2.0", "id": id,
+                "result": { "decision": decision }
+            });
+            if let Some(stdin) = self.stdin.as_mut()
+                && let Err(error) = writeln!(stdin, "{response}").and_then(|_| stdin.flush())
+            {
+                self.status = diagnostic(
+                    "差分案／直接変更の拒否",
+                    &format!("Codex側のファイル変更を拒否できませんでした: {error}"),
+                    "接続状態を確認してください。差分は未適用です",
+                );
+                return;
+            }
+            self.status =
+                "Codex側の直接変更を拒否しました。差分案はOpenViVi内で選択して適用できます".into();
+            return;
+        }
         let title = if is_command {
             "Codexがコマンド実行の承認を求めています".to_owned()
         } else {
