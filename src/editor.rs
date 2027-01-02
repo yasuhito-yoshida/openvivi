@@ -85,6 +85,7 @@ pub(crate) struct Editor {
     preferences: settings::Preferences,
     settings_store: settings::SettingsStore,
     settings_draft: Option<settings::Preferences>,
+    settings_integer_draft: Option<settings::IntegerDraft>,
     settings_category: usize,
     settings_recovery_confirm: bool,
     settings_history_confirm: bool,
@@ -116,12 +117,14 @@ impl Default for Editor {
         } else {
             Mode::Insert
         };
-        initial.doc.set_encoding(preferences.new_encoding);
-        initial.doc.set_crlf(match preferences.new_line_ending {
-            settings::NewLineEnding::Os => cfg!(windows),
-            settings::NewLineEnding::Lf => false,
-            settings::NewLineEnding::Crlf => true,
-        });
+        initial.doc.set_new_document_format(
+            preferences.new_encoding,
+            match preferences.new_line_ending {
+                settings::NewLineEnding::Os => cfg!(windows),
+                settings::NewLineEnding::Lf => false,
+                settings::NewLineEnding::Crlf => true,
+            },
+        );
         let mut vi = vi::Vi::default();
         vi.magic = preferences.vi_magic;
         let mut tools = commands::Tools::default();
@@ -156,6 +159,7 @@ impl Default for Editor {
             preferences,
             settings_store,
             settings_draft: None,
+            settings_integer_draft: None,
             settings_category: 0,
             settings_recovery_confirm: false,
             settings_history_confirm: false,

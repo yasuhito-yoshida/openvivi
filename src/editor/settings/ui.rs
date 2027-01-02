@@ -2,7 +2,63 @@ use super::super::Editor;
 use crate::document::Document;
 use eframe::egui::*;
 
-fn draw_settings_category(ui: &mut Ui, draft: &mut super::Preferences, category: usize) {
+fn draw_integer_setting(
+    ui: &mut Ui,
+    label: &str,
+    field: super::IntegerField,
+    preferences: &mut super::Preferences,
+    numbers: &mut super::IntegerDraft,
+    suffix: &str,
+) -> Response {
+    let had_error = numbers.error(field).is_some();
+    let response = ui
+        .horizontal(|ui| {
+            ui.label(label);
+            let response = ui.add(
+                TextEdit::singleline(numbers.text_mut(field))
+                    .id(Id::new(("settings-integer", field)))
+                    .desired_width(64.),
+            );
+            if !suffix.is_empty() {
+                ui.label(suffix);
+            }
+            response
+        })
+        .inner;
+    if numbers.take_focus(field) {
+        response.request_focus();
+        response.scroll_to_me(Some(Align::Center));
+    }
+    let step = if response.has_focus() {
+        ui.input_mut(|input| {
+            if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
+                1
+            } else if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
+                -1
+            } else {
+                0
+            }
+        })
+    } else {
+        0
+    };
+    if step != 0 {
+        numbers.step_field(field, step, preferences);
+    } else if response.changed() || response.lost_focus() || had_error {
+        numbers.sync_valid_field(field, preferences);
+    }
+    if let Some(error) = numbers.error(field) {
+        ui.colored_label(Color32::DARK_RED, error);
+    }
+    response
+}
+
+fn draw_settings_category(
+    ui: &mut Ui,
+    draft: &mut super::Preferences,
+    numbers: &mut super::IntegerDraft,
+    category: usize,
+) {
     match category {
         0 => {
             ui.heading("全般");
@@ -24,22 +80,22 @@ fn draw_settings_category(ui: &mut Ui, draft: &mut super::Preferences, category:
         }
         1 => {
             ui.heading("表示・フォント");
-            ui.horizontal(|ui| {
-                ui.label("UI文字サイズ");
-                ui.add(
-                    DragValue::new(&mut draft.ui_size)
-                        .range(16..=32)
-                        .suffix(" px"),
-                );
-            });
-            ui.horizontal(|ui| {
-                ui.label("本文文字サイズ");
-                ui.add(
-                    DragValue::new(&mut draft.editor_size)
-                        .range(12..=72)
-                        .suffix(" px"),
-                );
-            });
+            draw_integer_setting(
+                ui,
+                "UI文字サイズ",
+                super::IntegerField::UiSize,
+                draft,
+                numbers,
+                " px",
+            );
+            draw_integer_setting(
+                ui,
+                "本文文字サイズ",
+                super::IntegerField::EditorSize,
+                draft,
+                numbers,
+                " px",
+            );
             ui.checkbox(&mut draft.line_numbers, "行番号を表示");
             ui.checkbox(&mut draft.ruler, "水平ルーラーを表示");
             ui.checkbox(&mut draft.eof_marker, "[EOF]を表示");
@@ -55,22 +111,30 @@ fn draw_settings_category(ui: &mut Ui, draft: &mut super::Preferences, category:
         }
         2 => {
             ui.heading("編集");
-            ui.horizontal(|ui| {
-                ui.label("タブ表示幅");
-                ui.add(DragValue::new(&mut draft.tab_width).range(1..=16));
-            });
-            ui.horizontal(|ui| {
-                ui.label("整形インデント幅");
-                ui.add(DragValue::new(&mut draft.indent_width).range(1..=16));
-            });
-            ui.horizontal(|ui| {
-                ui.label("揃え幅");
-                ui.add(
-                    DragValue::new(&mut draft.alignment_width)
-                        .range(20..=1000)
-                        .suffix(" 桁"),
-                );
-            });
+            draw_integer_setting(
+                ui,
+                "タブ表示幅",
+                super::IntegerField::TabWidth,
+                draft,
+                numbers,
+                "",
+            );
+            draw_integer_setting(
+                ui,
+                "整形インデント幅",
+                super::IntegerField::IndentWidth,
+                draft,
+                numbers,
+                "",
+            );
+            draw_integer_setting(
+                ui,
+                "揃え幅",
+                super::IntegerField::AlignmentWidth,
+                draft,
+                numbers,
+                " 桁",
+            );
         }
         3 => {
             ui.heading("Vi・検索");
@@ -148,24 +212,19 @@ impl Editor {
         let Some(mut draft) = self.settings_draft.clone() else {
             return;
         };
+        let mut numbers = self
+            .settings_integer_draft
+            .clone()
+            .unwrap_or_else(|| super::IntegerDraft::from_preferences(&draft));
+        ctx.memory_mut(|memory| {
+            memory.set_modal_layer(LayerId::new(Order::Middle, Id::new("environment-settings")));
+        });
         if ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape)) {
             self.settings_draft = None;
+            self.settings_integer_draft = None;
             self.settings_recovery_confirm = false;
             self.settings_history_confirm = false;
             return;
-        }
-        let category_delta = ctx.input_mut(|input| {
-            if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
-                1_isize
-            } else if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
-                -1
-            } else {
-                0
-            }
-        });
-        if category_delta != 0 {
-            self.settings_category =
-                (self.settings_category as isize + category_delta).clamp(0, 6) as usize;
         }
         let mut open = true;
         let mut apply = false;
@@ -233,7 +292,12 @@ impl Editor {
                                     ui.colored_label(Color32::YELLOW, warning);
                                 }
                                 ui.add_enabled_ui(!protected, |ui| {
-                                    draw_settings_category(ui, &mut draft, self.settings_category);
+                                    draw_settings_category(
+                                        ui,
+                                        &mut draft,
+                                        &mut numbers,
+                                        self.settings_category,
+                                    );
                                 });
                                 if !protected && self.error.contains("変更されました") {
                                     ui.colored_label(Color32::DARK_RED, &self.error);
@@ -254,6 +318,7 @@ impl Editor {
                 ui.horizontal(|ui| {
                     if ui.button("既定値に戻す").clicked() {
                         reset_settings_draft(&mut draft);
+                        numbers.reset(&draft);
                     }
                     if ui.add_enabled(!protected, Button::new("適用")).clicked() {
                         apply = true;
@@ -270,6 +335,24 @@ impl Editor {
                     }
                 });
             });
+        // Let focused controls (such as integer text fields) handle arrow keys first.
+        // Unconsumed arrows navigate settings categories after the window has
+        // had a chance to update keyboard focus for this frame.
+        if !ctx.wants_keyboard_input() {
+            let category_delta = ctx.input_mut(|input| {
+                if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
+                    1_isize
+                } else if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
+                    -1
+                } else {
+                    0
+                }
+            });
+            if category_delta != 0 {
+                self.settings_category =
+                    (self.settings_category as isize + category_delta).clamp(0, 6) as usize;
+            }
+        }
         if ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter))
             && !ctx.wants_keyboard_input()
         {
@@ -280,26 +363,36 @@ impl Editor {
         if reload {
             match self.settings_store.load() {
                 Ok(preferences) => {
-                    self.settings_draft = Some(preferences);
+                    draft = preferences;
+                    numbers.reset(&draft);
+                    self.settings_draft = Some(draft.clone());
                     self.error = self.settings_store.warnings().join("; ");
                 }
                 Err(error) => self.error = error.to_string(),
             }
         }
         if apply {
-            match self.save_and_apply_preferences(&draft) {
-                Ok(()) => {
-                    self.settings_draft = Some(draft);
-                    self.error.clear();
-                }
-                Err(error) => {
-                    self.error = format!("設定保存失敗 — {error}");
-                    close = false;
+            if let Some(first_invalid) = numbers.validate_all(&mut draft) {
+                self.settings_category = first_invalid.category();
+                close = false;
+            } else {
+                match self.save_and_apply_preferences(&draft) {
+                    Ok(()) => {
+                        numbers.normalize_from_preferences(&draft);
+                        self.settings_draft = Some(draft);
+                        self.error.clear();
+                    }
+                    Err(error) => {
+                        self.error = format!("設定保存失敗 — {error}");
+                        close = false;
+                    }
                 }
             }
         }
+        self.settings_integer_draft = Some(numbers.clone());
         if !open || close {
             self.settings_draft = None;
+            self.settings_integer_draft = None;
         }
         if self.settings_recovery_confirm {
             let mut confirm_open = true;
@@ -330,6 +423,9 @@ impl Editor {
                     defaults.apply(self);
                     self.vi.magic = defaults.vi_magic;
                     self.settings_draft = Some(defaults);
+                    self.settings_integer_draft = Some(super::IntegerDraft::from_preferences(
+                        self.settings_draft.as_ref().unwrap(),
+                    ));
                     self.error.clear();
                 }
                 Err(error) => self.error = format!("設定復旧失敗 — {error}"),
@@ -555,6 +651,124 @@ mod tests {
         }
     }
 
+    fn numeric_probe_frame(
+        ctx: &Context,
+        preferences: &mut super::super::Preferences,
+        numbers: &mut super::super::IntegerDraft,
+        events: Vec<Event>,
+    ) -> (Rect, bool, bool) {
+        let mut rect = Rect::NOTHING;
+        let mut field_has_focus = false;
+        let _ = ctx.run(
+            RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(640., 480.))),
+                ..Default::default()
+            },
+            |ctx| {
+                CentralPanel::default().show(ctx, |ui| {
+                    let response = draw_integer_setting(
+                        ui,
+                        "UI文字サイズ",
+                        super::super::IntegerField::UiSize,
+                        preferences,
+                        numbers,
+                        " px",
+                    );
+                    rect = response.rect;
+                    field_has_focus = response.has_focus();
+                });
+            },
+        );
+        let wants_keyboard_input = ctx.wants_keyboard_input();
+        (rect, field_has_focus, wants_keyboard_input)
+    }
+
+    #[test]
+    fn invalid_integer_text_is_kept_explained_and_focusable() {
+        for input_text in ["99", "", "18.5", "abc"] {
+            let ctx = Context::default();
+            let mut preferences = super::super::Preferences::default();
+            let mut numbers = super::super::IntegerDraft::from_preferences(&preferences);
+            *numbers.text_mut(super::super::IntegerField::UiSize) = input_text.to_owned();
+            let (rect, _, _) = numeric_probe_frame(&ctx, &mut preferences, &mut numbers, vec![]);
+            let pointer = rect.center();
+            let pointer_events = |pressed| {
+                vec![
+                    Event::PointerMoved(pointer),
+                    Event::PointerButton {
+                        pos: pointer,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    },
+                ]
+            };
+            numeric_probe_frame(&ctx, &mut preferences, &mut numbers, pointer_events(true));
+            let (_, focused_after_click, wants_input_after_click) =
+                numeric_probe_frame(&ctx, &mut preferences, &mut numbers, pointer_events(false));
+            let (_, focused_after_tab, wants_input_after_tab) = numeric_probe_frame(
+                &ctx,
+                &mut preferences,
+                &mut numbers,
+                vec![key_event(Key::Tab)],
+            );
+            println!(
+                "input={input_text:?}, committed_value={}, error={:?}, focused_after_click={focused_after_click}, wants_input_after_click={wants_input_after_click}, focused_after_tab={focused_after_tab}, wants_input_after_tab={wants_input_after_tab}",
+                preferences.ui_size,
+                numbers.error(super::super::IntegerField::UiSize)
+            );
+            assert_eq!(
+                preferences.ui_size, 16,
+                "invalid integer input {input_text:?} must not be rounded or replace the draft value"
+            );
+            assert_eq!(numbers.text(super::super::IntegerField::UiSize), input_text);
+            assert!(numbers.error(super::super::IntegerField::UiSize).is_some());
+            assert!(
+                numbers
+                    .validate_all(&mut preferences)
+                    .is_some_and(|field| field == super::super::IntegerField::UiSize)
+            );
+            let (_, focused_after_validation, wants_input_after_validation) =
+                numeric_probe_frame(&ctx, &mut preferences, &mut numbers, vec![]);
+            println!(
+                "input={input_text:?}, focused_after_validation={focused_after_validation}, wants_input_after_validation={wants_input_after_validation}"
+            );
+            assert!(focused_after_validation);
+        }
+    }
+
+    #[test]
+    fn focused_integer_field_arrow_up_increments_without_clamping() {
+        let ctx = Context::default();
+        let mut preferences = super::super::Preferences::default();
+        let mut numbers = super::super::IntegerDraft::from_preferences(&preferences);
+        let (rect, _, _) = numeric_probe_frame(&ctx, &mut preferences, &mut numbers, vec![]);
+        let pointer = rect.center();
+        let pointer_events = |pressed| {
+            vec![
+                Event::PointerMoved(pointer),
+                Event::PointerButton {
+                    pos: pointer,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ]
+        };
+        numeric_probe_frame(&ctx, &mut preferences, &mut numbers, pointer_events(true));
+        numeric_probe_frame(&ctx, &mut preferences, &mut numbers, pointer_events(false));
+        numeric_probe_frame(
+            &ctx,
+            &mut preferences,
+            &mut numbers,
+            vec![key_event(Key::ArrowUp)],
+        );
+        assert_eq!(preferences.ui_size, 17);
+        assert_eq!(numbers.text(super::super::IntegerField::UiSize), "17");
+        assert!(numbers.error(super::super::IntegerField::UiSize).is_none());
+    }
+
     fn editor_with_settings(label: &str) -> (Editor, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!(
             "openvivi-settings-ui-{label}-{}-{}",
@@ -613,6 +827,21 @@ mod tests {
     }
 
     #[test]
+    fn settings_dialog_owns_a_modal_layer() {
+        let ctx = Context::default();
+        let mut editor = Editor {
+            settings_draft: Some(super::super::Preferences::default()),
+            ..Editor::default()
+        };
+        frame(&mut editor, &ctx, vec![]);
+        let expected = LayerId::new(Order::Middle, Id::new("environment-settings"));
+        assert_eq!(
+            ctx.memory(|memory| memory.top_modal_layer()),
+            Some(expected)
+        );
+    }
+
+    #[test]
     fn long_setting_labels_wrap_inside_narrow_settings_window() {
         let ctx = Context::default();
         let mut editor = Editor {
@@ -664,6 +893,41 @@ mod tests {
         let saved: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(saved.pointer("/appearance/ui_size"), Some(&20.into()));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn invalid_integer_prevents_apply_and_focuses_first_invalid_field() {
+        let ctx = Context::default();
+        let (mut editor, path) = editor_with_settings("invalid-integer-apply");
+        let applied = editor.preferences.clone();
+        let mut numbers = super::super::IntegerDraft::from_preferences(&applied);
+        *numbers.text_mut(super::super::IntegerField::UiSize) = "99".into();
+        *numbers.text_mut(super::super::IntegerField::EditorSize) = "".into();
+        editor.settings_integer_draft = Some(numbers);
+
+        frame(&mut editor, &ctx, vec![key_event(Key::Enter)]);
+        assert!(editor.settings_draft.is_some());
+        assert_eq!(editor.preferences, applied);
+        assert!(!path.exists(), "invalid values must not be saved");
+        assert_eq!(editor.settings_category, 1);
+        let numbers = editor.settings_integer_draft.as_ref().unwrap();
+        assert!(numbers.error(super::super::IntegerField::UiSize).is_some());
+        assert!(
+            numbers
+                .error(super::super::IntegerField::EditorSize)
+                .is_some()
+        );
+
+        frame(&mut editor, &ctx, vec![]);
+        assert!(ctx.memory(|memory| memory.has_focus(Id::new((
+            "settings-integer",
+            super::super::IntegerField::UiSize
+        )))));
+        assert!(!ctx.memory(|memory| memory.has_focus(Id::new((
+            "settings-integer",
+            super::super::IntegerField::EditorSize
+        )))));
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

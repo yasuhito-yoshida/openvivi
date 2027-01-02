@@ -170,6 +170,13 @@ impl Document {
     pub fn set_crlf(&mut self, value: bool) {
         self.crlf = value;
     }
+
+    pub(crate) fn set_new_document_format(&mut self, encoding: Encoding, crlf: bool) {
+        self.encoding = encoding;
+        self.saved_encoding = encoding;
+        self.crlf = crlf;
+        self.saved_crlf = crlf;
+    }
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

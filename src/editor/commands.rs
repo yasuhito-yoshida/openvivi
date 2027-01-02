@@ -223,7 +223,12 @@ impl Editor {
                 self.color_defined = self.preferences.syntax_colors;
                 self.color_settings_open = true;
             }
-            50 => self.settings_draft = Some(self.preferences.clone()),
+            50 => {
+                self.settings_draft = Some(self.preferences.clone());
+                self.settings_integer_draft = Some(
+                    super::settings::IntegerDraft::from_preferences(&self.preferences),
+                );
+            }
             51 => self.tools.window = Some(51),
             47 => {
                 if let Some(path) = t.doc.path().map(std::path::PathBuf::from) {

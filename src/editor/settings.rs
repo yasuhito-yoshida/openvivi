@@ -1,7 +1,7 @@
 use crate::document::Encoding;
 use eframe::egui::Color32;
 use serde_json::{Map, Value};
-use std::{fs, io, path::PathBuf};
+use std::{fmt::Display, fs, io, path::PathBuf, str::FromStr};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Preferences {
@@ -75,6 +75,215 @@ pub(super) struct SettingsStore {
     protected: Option<String>,
     warnings: Vec<String>,
     failpoint: Option<SaveFailpoint>,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub(super) enum IntegerField {
+    UiSize,
+    EditorSize,
+    TabWidth,
+    IndentWidth,
+    AlignmentWidth,
+}
+
+impl IntegerField {
+    const ALL: [Self; 5] = [
+        Self::UiSize,
+        Self::EditorSize,
+        Self::TabWidth,
+        Self::IndentWidth,
+        Self::AlignmentWidth,
+    ];
+
+    pub fn category(self) -> usize {
+        match self {
+            Self::UiSize | Self::EditorSize => 1,
+            Self::TabWidth | Self::IndentWidth | Self::AlignmentWidth => 2,
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Self::UiSize => 0,
+            Self::EditorSize => 1,
+            Self::TabWidth => 2,
+            Self::IndentWidth => 3,
+            Self::AlignmentWidth => 4,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct IntegerDraft {
+    text: [String; 5],
+    errors: [Option<String>; 5],
+    focus: Option<IntegerField>,
+}
+
+impl IntegerDraft {
+    pub fn from_preferences(preferences: &Preferences) -> Self {
+        Self {
+            text: [
+                preferences.ui_size.to_string(),
+                preferences.editor_size.to_string(),
+                preferences.tab_width.to_string(),
+                preferences.indent_width.to_string(),
+                preferences.alignment_width.to_string(),
+            ],
+            errors: std::array::from_fn(|_| None),
+            focus: None,
+        }
+    }
+
+    pub fn text(&self, field: IntegerField) -> &str {
+        &self.text[field.index()]
+    }
+
+    pub fn text_mut(&mut self, field: IntegerField) -> &mut String {
+        &mut self.text[field.index()]
+    }
+
+    pub fn error(&self, field: IntegerField) -> Option<&str> {
+        self.errors[field.index()].as_deref()
+    }
+
+    pub fn take_focus(&mut self, field: IntegerField) -> bool {
+        if self.focus == Some(field) {
+            self.focus = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn validate_field(&mut self, field: IntegerField, preferences: &mut Preferences) -> bool {
+        let raw = self.text(field);
+        let error = match field {
+            IntegerField::UiSize => assign_integer(raw, 16_u8, 32_u8, &mut preferences.ui_size),
+            IntegerField::EditorSize => {
+                assign_integer(raw, 12_u8, 72_u8, &mut preferences.editor_size)
+            }
+            IntegerField::TabWidth => assign_integer(raw, 1_u8, 16_u8, &mut preferences.tab_width),
+            IntegerField::IndentWidth => {
+                assign_integer(raw, 1_u8, 16_u8, &mut preferences.indent_width)
+            }
+            IntegerField::AlignmentWidth => {
+                assign_integer(raw, 20_u16, 1000_u16, &mut preferences.alignment_width)
+            }
+        };
+        let index = field.index();
+        self.errors[index] = error;
+        self.errors[index].is_none()
+    }
+
+    pub fn validate_all(&mut self, preferences: &mut Preferences) -> Option<IntegerField> {
+        let mut first_invalid = None;
+        for field in IntegerField::ALL {
+            if !self.validate_field(field, preferences) && first_invalid.is_none() {
+                first_invalid = Some(field);
+            }
+        }
+        self.focus = first_invalid;
+        first_invalid
+    }
+
+    pub fn sync_valid_field(&mut self, field: IntegerField, preferences: &mut Preferences) {
+        self.validate_field(field, preferences);
+    }
+
+    pub fn step_field(&mut self, field: IntegerField, delta: i8, preferences: &mut Preferences) {
+        if !self.validate_field(field, preferences) {
+            return;
+        }
+        match field {
+            IntegerField::UiSize => {
+                let value = step_u8(preferences.ui_size, 16, 32, delta);
+                preferences.ui_size = value;
+                self.text[field.index()] = value.to_string();
+            }
+            IntegerField::EditorSize => {
+                let value = step_u8(preferences.editor_size, 12, 72, delta);
+                preferences.editor_size = value;
+                self.text[field.index()] = value.to_string();
+            }
+            IntegerField::TabWidth => {
+                let value = step_u8(preferences.tab_width, 1, 16, delta);
+                preferences.tab_width = value;
+                self.text[field.index()] = value.to_string();
+            }
+            IntegerField::IndentWidth => {
+                let value = step_u8(preferences.indent_width, 1, 16, delta);
+                preferences.indent_width = value;
+                self.text[field.index()] = value.to_string();
+            }
+            IntegerField::AlignmentWidth => {
+                let value = step_u16(preferences.alignment_width, 20, 1000, delta);
+                preferences.alignment_width = value;
+                self.text[field.index()] = value.to_string();
+            }
+        }
+        self.errors[field.index()] = None;
+    }
+
+    pub fn normalize_from_preferences(&mut self, preferences: &Preferences) {
+        self.text = [
+            preferences.ui_size.to_string(),
+            preferences.editor_size.to_string(),
+            preferences.tab_width.to_string(),
+            preferences.indent_width.to_string(),
+            preferences.alignment_width.to_string(),
+        ];
+        self.errors = std::array::from_fn(|_| None);
+        self.focus = None;
+    }
+
+    pub fn reset(&mut self, preferences: &Preferences) {
+        *self = Self::from_preferences(preferences);
+    }
+}
+
+fn step_u8(value: u8, min: u8, max: u8, delta: i8) -> u8 {
+    if delta >= 0 {
+        value.saturating_add(delta as u8).min(max)
+    } else {
+        value.saturating_sub(delta.unsigned_abs()).max(min)
+    }
+}
+
+fn step_u16(value: u16, min: u16, max: u16, delta: i8) -> u16 {
+    if delta >= 0 {
+        value.saturating_add(delta as u16).min(max)
+    } else {
+        value
+            .saturating_sub(u16::from(delta.unsigned_abs()))
+            .max(min)
+    }
+}
+
+fn assign_integer<T>(raw: &str, min: T, max: T, target: &mut T) -> Option<String>
+where
+    T: Copy + Display + FromStr + PartialOrd,
+{
+    match parse_integer(raw, min, max) {
+        Ok(value) => {
+            *target = value;
+            None
+        }
+        Err(message) => Some(message),
+    }
+}
+
+fn parse_integer<T>(raw: &str, min: T, max: T) -> Result<T, String>
+where
+    T: Copy + Display + FromStr + PartialOrd,
+{
+    let value = raw
+        .parse::<T>()
+        .map_err(|_| format!("整数を入力してください（許可範囲: {min}～{max}）"))?;
+    if !(min..=max).contains(&value) {
+        return Err(format!("許可範囲は{min}～{max}です"));
+    }
+    Ok(value)
 }
 
 #[allow(dead_code)]
@@ -730,6 +939,69 @@ fn write_new_synced(path: &std::path::Path, bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn integer_draft_validates_all_bounds_and_clears_errors_after_correction() {
+        let mut preferences = Preferences::default();
+        let mut numbers = IntegerDraft::from_preferences(&preferences);
+        let valid_values = [
+            (IntegerField::UiSize, "16", "32"),
+            (IntegerField::EditorSize, "12", "72"),
+            (IntegerField::TabWidth, "1", "16"),
+            (IntegerField::IndentWidth, "1", "16"),
+            (IntegerField::AlignmentWidth, "20", "1000"),
+        ];
+        for (field, minimum, maximum) in valid_values {
+            *numbers.text_mut(field) = minimum.to_owned();
+            assert!(numbers.validate_field(field, &mut preferences));
+            *numbers.text_mut(field) = maximum.to_owned();
+            assert!(numbers.validate_field(field, &mut preferences));
+            assert!(numbers.error(field).is_none());
+        }
+        assert_eq!(preferences.ui_size, 32);
+        assert_eq!(preferences.editor_size, 72);
+        assert_eq!(preferences.tab_width, 16);
+        assert_eq!(preferences.indent_width, 16);
+        assert_eq!(preferences.alignment_width, 1000);
+
+        let invalid_values = [
+            (IntegerField::UiSize, "99"),
+            (IntegerField::EditorSize, ""),
+            (IntegerField::TabWidth, "1.5"),
+            (IntegerField::IndentWidth, "abc"),
+            (IntegerField::AlignmentWidth, "1001"),
+        ];
+        for (field, invalid) in invalid_values {
+            *numbers.text_mut(field) = invalid.to_owned();
+            assert!(!numbers.validate_field(field, &mut preferences));
+            assert!(numbers.error(field).is_some());
+        }
+        assert_eq!(preferences.ui_size, 32);
+        assert_eq!(preferences.editor_size, 72);
+        assert_eq!(preferences.tab_width, 16);
+        assert_eq!(preferences.indent_width, 16);
+        assert_eq!(preferences.alignment_width, 1000);
+        assert_eq!(
+            numbers.validate_all(&mut preferences),
+            Some(IntegerField::UiSize)
+        );
+
+        for (field, corrected) in [
+            (IntegerField::UiSize, "24"),
+            (IntegerField::EditorSize, "30"),
+            (IntegerField::TabWidth, "4"),
+            (IntegerField::IndentWidth, "4"),
+            (IntegerField::AlignmentWidth, "80"),
+        ] {
+            *numbers.text_mut(field) = corrected.to_owned();
+        }
+        assert_eq!(numbers.validate_all(&mut preferences), None);
+        assert!(
+            IntegerField::ALL
+                .into_iter()
+                .all(|field| numbers.error(field).is_none())
+        );
+    }
 
     #[test]
     fn syntax_colors_round_trip_through_settings_json() {

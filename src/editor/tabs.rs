@@ -153,12 +153,14 @@ impl Editor {
             tab.markdown.open = self.preferences.markdown_open_on_file_open;
         }
         if tab.doc.path().is_none() && !tab.doc.dirty() {
-            tab.doc.set_encoding(self.preferences.new_encoding);
-            tab.doc.set_crlf(match self.preferences.new_line_ending {
-                super::settings::NewLineEnding::Os => cfg!(windows),
-                super::settings::NewLineEnding::Lf => false,
-                super::settings::NewLineEnding::Crlf => true,
-            });
+            tab.doc.set_new_document_format(
+                self.preferences.new_encoding,
+                match self.preferences.new_line_ending {
+                    super::settings::NewLineEnding::Os => cfg!(windows),
+                    super::settings::NewLineEnding::Lf => false,
+                    super::settings::NewLineEnding::Crlf => true,
+                },
+            );
         }
         self.tabs.push(tab);
         self.next_id += 1;

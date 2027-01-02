@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn new_document_default_format_does_not_mark_blank_tabs_dirty() {
+    let mut editor = Editor::default();
+    assert!(!editor.tabs[0].doc.dirty());
+
+    editor.preferences.new_encoding = crate::document::Encoding::Utf8Bom;
+    editor.preferences.new_line_ending = settings::NewLineEnding::Crlf;
+    editor.add(Document::default());
+
+    assert!(!editor.tabs[editor.active].doc.dirty());
+    assert_eq!(
+        editor.tabs[editor.active].doc.encoding,
+        crate::document::Encoding::Utf8Bom
+    );
+    assert!(editor.tabs[editor.active].doc.crlf);
+}
+
+#[test]
 fn failed_open_preserves_edits() {
     let mut e = Editor::default();
     e.tabs[e.active].doc.text = "編集".into();
@@ -131,7 +148,15 @@ fn browser_open_save_overwrite_and_recent() {
     e.input = "日本 語.txt".into();
     e.run(Action::Open, &ctx);
     assert!(e.dialog.is_none());
-    assert_eq!(e.tabs[0].doc.text, "original");
+    assert_eq!(
+        e.tabs[0].doc.text,
+        "original",
+        "resolved={}, error={}, tabs={}, paths={:?}",
+        e.browser.resolve(&e.input).display(),
+        e.error,
+        e.tabs.len(),
+        e.tabs.iter().map(|tab| tab.doc.path()).collect::<Vec<_>>()
+    );
     assert_eq!(e.recent.files.len(), 1);
     e.tabs[0].doc.text = "edited".into();
     e.command(&ctx, 100);
