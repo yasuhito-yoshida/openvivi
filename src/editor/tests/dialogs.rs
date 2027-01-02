@@ -52,7 +52,7 @@ fn file_dialog_geometry_stays_stable() {
 }
 
 #[test]
-fn dialog_reopens_centered_with_fixed_size() {
+fn dialog_can_resize_and_reopens_centered_at_default_size() {
     use eframe::egui::PointerButton;
     let ctx = Context::default();
     crate::appearance::configure(&ctx);
@@ -103,6 +103,33 @@ fn dialog_reopens_centered_with_fixed_size() {
     assert!((moved.top() - initial.top()).abs() > 20.);
     assert!((moved.width() - initial.width()).abs() <= 1.);
     assert!((moved.height() - initial.height()).abs() <= 1.);
+    let resize_start = moved.right_bottom() - vec2(3., 3.);
+    draw(
+        &mut e,
+        vec![
+            Event::PointerMoved(resize_start),
+            Event::PointerButton {
+                pos: resize_start,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ],
+    );
+    let resize_end = resize_start - vec2(80., 60.);
+    draw(&mut e, vec![Event::PointerMoved(resize_end)]);
+    draw(
+        &mut e,
+        vec![Event::PointerButton {
+            pos: resize_end,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    let resized = draw(&mut e, vec![]).unwrap();
+    assert!(resized.width() < initial.width() - 30., "{resized:?}");
+    assert!(resized.height() < initial.height() - 20., "{resized:?}");
     e.dialog = None;
     draw(&mut e, vec![]);
     e.ask(Action::Open);
@@ -112,6 +139,85 @@ fn dialog_reopens_centered_with_fixed_size() {
     assert!((initial.center().y - reopened.center().y).abs() <= 1.);
     assert!((initial.width() - reopened.width()).abs() <= 1.);
     assert!((initial.height() - reopened.height()).abs() <= 1.);
+}
+
+#[test]
+fn file_dialog_filter_row_has_compact_bottom_spacing() {
+    let ctx = Context::default();
+    crate::appearance::configure(&ctx);
+    let mut e = Editor::default();
+    e.ask(Action::Open);
+    let mut measured_gap = None;
+    for _ in 0..4 {
+        let mut rect = None;
+        let output = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1100., 760.))),
+                ..Default::default()
+            },
+            |ctx| rect = e.show_dialog(ctx),
+        );
+        let rect = rect.unwrap();
+        if let Some(text) = output.shapes.iter().find_map(|shape| match &shape.shape {
+            eframe::egui::epaint::Shape::Text(text) if text.galley.job.text == "キャンセル" => {
+                Some(text)
+            }
+            _ => None,
+        }) {
+            measured_gap = Some(rect.bottom() - text.pos.y - text.galley.size().y);
+        }
+    }
+    let gap = measured_gap.expect("cancel button is rendered");
+    assert!(gap <= 30., "unexpected blank area below filter row: {gap}");
+}
+
+#[test]
+fn file_dialog_actions_remain_visible_in_short_resized_window() {
+    let root = std::env::temp_dir().join(format!("openvivi-dialog-footer-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    for index in 0..40 {
+        std::fs::write(root.join(format!("item-{index:02}.txt")), "test").unwrap();
+    }
+    let ctx = Context::default();
+    crate::appearance::configure(&ctx);
+    let mut e = Editor::default();
+    e.browser.navigate(root.clone()).unwrap();
+    e.ask(Action::Open);
+    let mut dialog_rect = None;
+    let mut action_bottoms = None;
+    for _ in 0..5 {
+        let output = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1600., 400.))),
+                ..Default::default()
+            },
+            |ctx| dialog_rect = e.show_dialog(ctx),
+        );
+        let mut buttons = output.shapes.iter().filter_map(|shape| match &shape.shape {
+            eframe::egui::epaint::Shape::Text(text)
+                if text.galley.job.text == "キャンセル" || text.galley.job.text == "開く" =>
+            {
+                Some(text.pos.y + text.galley.size().y)
+            }
+            _ => None,
+        });
+        let cancel_bottom = buttons.next();
+        let open_bottom = buttons.next();
+        if let (Some(cancel), Some(open)) = (cancel_bottom, open_bottom) {
+            action_bottoms = Some((cancel, open));
+        }
+    }
+    let rect = dialog_rect.unwrap();
+    let (cancel_bottom, open_bottom) = action_bottoms.expect("both action buttons are rendered");
+    assert!(
+        cancel_bottom <= rect.bottom() - 8.,
+        "cancel button is clipped: {rect:?}, bottom={cancel_bottom}"
+    );
+    assert!(
+        open_bottom <= rect.bottom() - 8.,
+        "open button is clipped: {rect:?}, bottom={open_bottom}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

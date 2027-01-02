@@ -39,25 +39,40 @@ impl Editor {
                         .min(bounds.height())
                 },
             );
-            let content_width = (max_width - margin.x).max(0.);
+            let content_width = (max_width - margin.x - 8.).max(0.);
+            let content_height =
+                (bounds.height() - margin.y - crate::appearance::row_height(ctx)).max(0.);
+            let path = matches!(a, Action::Open | Action::SaveAs);
+            let initial_width = if desired.x >= max_width {
+                desired.x - 8.
+            } else {
+                desired.x
+            };
+            let initial_position_size = vec2(initial_width, desired.y);
             Window::new(a.label())
                 .id(Id::new(("editor-dialog", self.dialog_generation)))
                 .collapsible(false)
-                .resizable(false)
+                .resizable(path)
                 .frame(frame)
-                .fixed_size(vec2(
+                .default_size(vec2(
                     (desired.x - margin.x).max(0.),
                     (desired.y - margin.y - crate::appearance::row_height(ctx)).max(0.),
                 ))
                 .min_width(240_f32.min(content_width))
                 .max_width(content_width)
-                .max_height(
-                    (bounds.height() - margin.y - crate::appearance::row_height(ctx)).max(0.),
-                )
-                .default_pos(bounds.center() - desired / 2.)
+                .min_height(if path {
+                    240_f32.min(content_height)
+                } else {
+                    180_f32.min(content_height)
+                })
+                .max_height(content_height)
+                .default_pos(bounds.center() - initial_position_size / 2.)
                 .constrain_to(bounds)
-                .vscroll(true)
+                .vscroll(!path)
                 .show(ctx, |ui| {
+                    if path {
+                        ui.set_min_height(ui.available_height());
+                    }
                     if matches!(a, Action::Close | Action::Quit) {
                         ui.label("以下の変更を保存せずに破棄しますか？");
                         ScrollArea::vertical().max_height(180.).show(ui, |ui| {
