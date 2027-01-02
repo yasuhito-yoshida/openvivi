@@ -134,7 +134,15 @@ fn draw_settings_category(ui: &mut Ui, draft: &mut super::Preferences, category:
     }
 }
 
+fn reset_settings_draft(draft: &mut super::Preferences) {
+    *draft = super::Preferences::default();
+}
+
 impl Editor {
+    fn clear_recent_history(&mut self) -> std::io::Result<()> {
+        self.recent.clear()
+    }
+
     pub(in crate::editor) fn settings_ui(&mut self, ctx: &Context) {
         use eframe::egui::*;
         let Some(mut draft) = self.settings_draft.clone() else {
@@ -145,6 +153,19 @@ impl Editor {
             self.settings_recovery_confirm = false;
             self.settings_history_confirm = false;
             return;
+        }
+        let category_delta = ctx.input_mut(|input| {
+            if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
+                1_isize
+            } else if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
+                -1
+            } else {
+                0
+            }
+        });
+        if category_delta != 0 {
+            self.settings_category =
+                (self.settings_category as isize + category_delta).clamp(0, 6) as usize;
         }
         let mut open = true;
         let mut apply = false;
@@ -167,7 +188,7 @@ impl Editor {
         let screen = ctx.screen_rect().size();
         let max_size = vec2(
             (screen.x - 32.).clamp(360., 960.),
-            (screen.y - 72.).clamp(280., 680.),
+            (screen.y - 96.).clamp(180., 680.),
         );
         let window_size = vec2(720_f32.min(max_size.x), 560_f32.min(max_size.y));
         let content_height = (screen.y - 240.).clamp(180., 440.);
@@ -232,7 +253,7 @@ impl Editor {
                 });
                 ui.horizontal(|ui| {
                     if ui.button("既定値に戻す").clicked() {
-                        draft = super::Preferences::default();
+                        reset_settings_draft(&mut draft);
                     }
                     if ui.add_enabled(!protected, Button::new("適用")).clicked() {
                         apply = true;
@@ -249,6 +270,12 @@ impl Editor {
                     }
                 });
             });
+        if ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter))
+            && !ctx.wants_keyboard_input()
+        {
+            apply = true;
+            close = true;
+        }
         self.settings_draft = Some(draft.clone());
         if reload {
             match self.settings_store.load() {
@@ -260,9 +287,8 @@ impl Editor {
             }
         }
         if apply {
-            match self.settings_store.save(&draft) {
+            match self.save_and_apply_preferences(&draft) {
                 Ok(()) => {
-                    draft.apply(self);
                     self.settings_draft = Some(draft);
                     self.error.clear();
                 }
@@ -333,7 +359,7 @@ impl Editor {
                 self.settings_history_confirm = false;
             }
         }
-        if clear_history && let Err(error) = self.recent.clear() {
+        if clear_history && let Err(error) = self.clear_recent_history() {
             self.error = format!("最近のファイルを消去できません — {error}");
         }
     }
@@ -496,31 +522,208 @@ impl Editor {
 mod tests {
     use super::*;
 
-    #[test]
-    fn settings_categories_keep_window_bounded_and_do_not_zoom_app() {
-        let ctx = Context::default();
-        let mut editor = Editor {
+    fn key_event(key: Key) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    fn frame(editor: &mut Editor, ctx: &Context, events: Vec<Event>) {
+        let _ = ctx.run(
+            RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.))),
+                ..Default::default()
+            },
+            |ctx| editor.settings_ui(ctx),
+        );
+    }
+
+    fn wrapped_rows(shape: &eframe::egui::epaint::Shape, text: &str) -> Option<usize> {
+        match shape {
+            eframe::egui::epaint::Shape::Text(shape) if shape.galley.text().contains(text) => {
+                Some(shape.galley.rows.len())
+            }
+            eframe::egui::epaint::Shape::Vec(shapes) => {
+                shapes.iter().find_map(|shape| wrapped_rows(shape, text))
+            }
+            _ => None,
+        }
+    }
+
+    fn editor_with_settings(label: &str) -> (Editor, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "openvivi-settings-ui-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let mut store = super::super::SettingsStore::at(path.clone());
+        store.load().unwrap();
+        let editor = Editor {
+            settings_store: store,
             settings_draft: Some(super::super::Preferences::default()),
             ..Editor::default()
         };
-        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.));
-        crate::appearance::apply_sizes(&ctx, editor.preferences.ui_size);
+        (editor, path)
+    }
 
-        for category in 0..7 {
-            editor.settings_category = category;
-            let _ = ctx.run(
-                RawInput {
-                    screen_rect: Some(screen),
-                    ..Default::default()
-                },
-                |ctx| editor.settings_ui(ctx),
-            );
-            let rect = ctx
-                .memory(|memory| memory.area_rect(Id::new("environment-settings")))
-                .expect("settings window is rendered");
-            assert!(rect.width() <= 976., "category {category}: {rect:?}");
-            assert!(rect.height() <= 664., "category {category}: {rect:?}");
-            assert_eq!(crate::appearance::ui_size(&ctx), 16.);
+    #[test]
+    fn settings_categories_keep_window_bounded_and_do_not_zoom_app() {
+        for size in [vec2(1280., 720.), vec2(640., 480.)] {
+            let ctx = Context::default();
+            let mut editor = Editor {
+                settings_draft: Some(super::super::Preferences::default()),
+                ..Editor::default()
+            };
+            let screen = Rect::from_min_size(Pos2::ZERO, size);
+            crate::appearance::apply_sizes(&ctx, editor.preferences.ui_size);
+
+            for category in 0..7 {
+                editor.settings_category = category;
+                let _ = ctx.run(
+                    RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| editor.settings_ui(ctx),
+                );
+                let rect = ctx
+                    .memory(|memory| memory.area_rect(Id::new("environment-settings")))
+                    .expect("settings window is rendered");
+                assert!(
+                    rect.width() <= size.x,
+                    "size={size:?}, category {category}: {rect:?}"
+                );
+                assert!(
+                    rect.height() <= size.y,
+                    "size={size:?}, category {category}: {rect:?}"
+                );
+                assert_eq!(crate::appearance::ui_size(&ctx), 16.);
+            }
         }
+    }
+
+    #[test]
+    fn long_setting_labels_wrap_inside_narrow_settings_window() {
+        let ctx = Context::default();
+        let mut editor = Editor {
+            settings_category: 1,
+            settings_draft: Some(super::super::Preferences::default()),
+            ..Editor::default()
+        };
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(420., 500.))),
+            ..Default::default()
+        };
+        let mut output = ctx.run(input.clone(), |ctx| editor.settings_ui(ctx));
+        for _ in 0..4 {
+            output = ctx.run(input.clone(), |ctx| editor.settings_ui(ctx));
+        }
+        let rows = output
+            .shapes
+            .iter()
+            .find_map(|clipped| wrapped_rows(&clipped.shape, "タイトルに保存文字コードを表示"));
+        assert!(
+            rows.is_some_and(|rows| rows > 1),
+            "label should wrap: {rows:?}"
+        );
+    }
+
+    #[test]
+    fn settings_arrow_keys_change_categories_and_escape_discards_draft() {
+        let ctx = Context::default();
+        let (mut editor, path) = editor_with_settings("navigation");
+        frame(&mut editor, &ctx, vec![key_event(Key::ArrowDown)]);
+        assert_eq!(editor.settings_category, 1);
+        let original = editor.preferences.clone();
+        editor.settings_draft.as_mut().unwrap().ui_size = 24;
+        frame(&mut editor, &ctx, vec![key_event(Key::Escape)]);
+        assert!(editor.settings_draft.is_none());
+        assert_eq!(editor.preferences, original);
+        assert!(!path.exists());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn enter_applies_and_closes_settings_when_no_input_is_active() {
+        let ctx = Context::default();
+        let (mut editor, path) = editor_with_settings("enter-apply");
+        editor.settings_draft.as_mut().unwrap().ui_size = 20;
+        frame(&mut editor, &ctx, vec![key_event(Key::Enter)]);
+        assert!(editor.settings_draft.is_none());
+        assert_eq!(editor.preferences.ui_size, 20);
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved.pointer("/appearance/ui_size"), Some(&20.into()));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn restoring_defaults_changes_only_the_draft_until_apply() {
+        let (editor, path) = editor_with_settings("draft-defaults");
+        let active_preferences = editor.preferences.clone();
+        let mut draft = super::super::Preferences {
+            ui_size: 24,
+            line_numbers: false,
+            ..active_preferences.clone()
+        };
+        reset_settings_draft(&mut draft);
+        assert_eq!(draft, super::super::Preferences::default());
+        assert_eq!(editor.preferences, active_preferences);
+        assert!(!path.exists());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn escape_after_apply_keeps_last_applied_values_and_discards_later_edits() {
+        let ctx = Context::default();
+        let (mut editor, path) = editor_with_settings("cancel-after-apply");
+        let applied = super::super::Preferences {
+            ui_size: 20,
+            ..super::super::Preferences::default()
+        };
+        editor.save_and_apply_preferences(&applied).unwrap();
+        editor.settings_draft = Some(super::super::Preferences {
+            ui_size: 28,
+            ..applied.clone()
+        });
+        frame(&mut editor, &ctx, vec![key_event(Key::Escape)]);
+        assert!(editor.settings_draft.is_none());
+        assert_eq!(editor.preferences, applied);
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved.pointer("/appearance/ui_size"), Some(&20.into()));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn clearing_history_through_settings_keeps_pins_and_files() {
+        let (mut editor, settings_path) = editor_with_settings("clear-history");
+        let dir = settings_path.parent().unwrap();
+        let file = dir.join("kept.md");
+        let recent_path = dir.join("recent-files.json");
+        std::fs::write(&file, "document stays").unwrap();
+        let mut recent = crate::editor::recent::Recent::load(recent_path.clone()).unwrap();
+        recent.touch(&file).unwrap();
+        recent.toggle_pin(&file).unwrap();
+        editor.recent = recent;
+
+        editor.clear_recent_history().unwrap();
+        assert!(editor.recent.files.is_empty());
+        assert!(editor.recent.is_pinned(&file));
+        assert!(file.exists());
+        let saved = crate::editor::recent::Recent::load(recent_path).unwrap();
+        assert!(saved.files.is_empty());
+        assert!(saved.is_pinned(&file));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

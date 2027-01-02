@@ -87,7 +87,7 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `vi-marks-ex.md` | 追加仕様。未実装 | 各VI-MARK/VI-EX-ADDR条件をpending。実装指示後に単体・統合へ移行 |
 | `markdown-viewer.md` | 状態保持、幅、キャッシュ、画像など一部 | MD-A01～A12全件の台帳登録。幅境界、狭幅入力と手動見た目を補完 |
 | `codex-pane.md` | fake/内部状態テストと一部UI、手動CODEX-T | CODEX-A01～A29・AGENT系を全件登録。未実装機能pending、実接続・OS確認はL4 |
-| `settings.md` / S09 | 実装済み・受入確認待ち | 設定ストレージ11件と画面寸法・UIサイズのeguiテスト、全体テストは合格。TODO11-TEST-01/03のキー操作、06/11の失敗注入、08のOS別GUI、09の設定画面からの履歴消去、12の狭幅での折り返し視認は未確認 |
+| `settings.md` / S09 | 実装済み・受入確認待ち | WSL上の全体テスト152件と仕様テスト5件、Windowsネイティブの設定テスト26件、設定保存の失敗注入、復旧、外部変更、画面寸法、UIサイズ、狭幅折り返しの自動テストは合格。Windowsネイティブ全体テストは152件中146件合格、ファイルタブ・履歴・Viマーク関連6件が失敗。TODO11-TEST-01/03の全操作、TEST-02の入力フォーカス、TEST-08のWindows/Ubuntuネイティブ確認、TEST-09の確認ダイアログ結合、TEST-12のネイティブ表示は未確認 |
 | `title-bar.md` / S10 | タイトル表示、CRLF/LFなど一部 | TITLE-TEST-01～06、FORMAT-TEST-01～13を追跡。文字コード/BOMはpending、ネイティブタイトルバーとDPIはL4 |
 | `typography.md` / `ui-layout.md` | フォントメタデータ、dialog寸法の一部 | FONT/DIALOG条件を対応づけ、代替フォントと倍率のネイティブ確認をL4へ |
 | syntax-highlighting.md | SYNTAX-A、SYNTAX-C-A、SYNTAX-A10～A20 | 字句・演算子の最長一致・色設定保存・言語上書き・SYNTAX-A16～A19とA20の保存経路を自動確認。A12/A13/A15/A20のS11 GUI受け入れはTODO-019、OS別実機確認はPLATFORM-GAP-001/002でpending |

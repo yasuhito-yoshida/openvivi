@@ -74,6 +74,16 @@ pub(super) struct SettingsStore {
     baseline: Baseline,
     protected: Option<String>,
     warnings: Vec<String>,
+    failpoint: Option<SaveFailpoint>,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaveFailpoint {
+    TempWrite,
+    Backup,
+    Replace,
+    ReplaceAndRestore,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,6 +141,14 @@ impl Preferences {
     }
 }
 
+impl super::Editor {
+    pub(super) fn save_and_apply_preferences(&mut self, draft: &Preferences) -> io::Result<()> {
+        self.settings_store.save(draft)?;
+        draft.apply(self);
+        Ok(())
+    }
+}
+
 impl SettingsStore {
     pub fn new() -> Self {
         let base = if cfg!(windows) {
@@ -153,6 +171,7 @@ impl SettingsStore {
             baseline: Baseline::Missing,
             protected: None,
             warnings: Vec::new(),
+            failpoint: None,
         }
     }
 
@@ -507,7 +526,18 @@ impl SettingsStore {
         fs::create_dir_all(parent)?;
         let bytes = serde_json::to_vec_pretty(&unknown).map_err(io::Error::other)?;
         let temp = unique_sibling(&self.path, "tmp")?;
-        write_new_synced(&temp, &bytes)?;
+        let temp_result = if self.failpoint == Some(SaveFailpoint::TempWrite) {
+            Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "注入した一時ファイル書込失敗",
+            ))
+        } else {
+            write_new_synced(&temp, &bytes)
+        };
+        if let Err(error) = temp_result {
+            let _ = fs::remove_file(&temp);
+            return Err(error);
+        }
         let original = match &self.baseline {
             Baseline::Bytes(bytes) => Some(bytes.clone()),
             Baseline::Missing => None,
@@ -523,7 +553,15 @@ impl SettingsStore {
         };
         let backup = if let Some(original) = original {
             let backup = unique_sibling(&self.path, "bak")?;
-            if let Err(error) = write_new_synced(&backup, &original) {
+            let backup_result = if self.failpoint == Some(SaveFailpoint::Backup) {
+                Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "注入したバックアップ失敗",
+                ))
+            } else {
+                write_new_synced(&backup, &original)
+            };
+            if let Err(error) = backup_result {
                 let _ = fs::remove_file(&temp);
                 return Err(io::Error::new(
                     error.kind(),
@@ -554,11 +592,18 @@ impl SettingsStore {
                 format!("設定ファイルを置換できません — {error}{recovery}"),
             ));
         }
-        if let Err(error) = fs::rename(&temp, &self.path) {
+        let replace_result = match self.failpoint {
+            Some(SaveFailpoint::Replace | SaveFailpoint::ReplaceAndRestore) => {
+                Err(io::Error::other("注入した置換失敗"))
+            }
+            _ => fs::rename(&temp, &self.path),
+        };
+        if let Err(error) = replace_result {
             let _ = fs::remove_file(&temp);
-            let restored = backup
-                .as_ref()
-                .is_some_and(|path| fs::copy(path, &self.path).is_ok());
+            let restored = self.failpoint != Some(SaveFailpoint::ReplaceAndRestore)
+                && backup
+                    .as_ref()
+                    .is_some_and(|path| fs::copy(path, &self.path).is_ok());
             let recovery = backup
                 .as_ref()
                 .map(|path| {
@@ -604,6 +649,18 @@ impl SettingsStore {
 }
 
 fn unique_sibling(path: &std::path::Path, suffix: &str) -> io::Result<PathBuf> {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_secs();
+    unique_sibling_with_timestamp(path, suffix, &format_timestamp(seconds))
+}
+
+fn unique_sibling_with_timestamp(
+    path: &std::path::Path,
+    suffix: &str,
+    timestamp: &str,
+) -> io::Result<PathBuf> {
     let parent = path
         .parent()
         .ok_or_else(|| io::Error::other("設定保存先がありません"))?;
@@ -612,11 +669,6 @@ fn unique_sibling(path: &std::path::Path, suffix: &str) -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other("設定ファイル名がありません"))?
         .to_string_lossy();
     for serial in 0..1000_u32 {
-        let seconds = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(io::Error::other)?
-            .as_secs();
-        let timestamp = format_timestamp(seconds);
         let candidate = parent.join(format!(
             "{stem}.{suffix}-{timestamp}-{}-{serial}",
             std::process::id()
@@ -720,6 +772,25 @@ mod tests {
         assert_eq!(format_timestamp(1_704_067_200), "20240101-000000");
     }
 
+    #[test]
+    fn backup_name_collision_uses_next_serial() {
+        let dir = temp_settings_dir("settings-backup-collision");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let timestamp = "20240101-000000";
+        let first = dir.join(format!(
+            "settings.json.bak-{timestamp}-{}-0",
+            std::process::id()
+        ));
+        fs::write(&first, b"existing backup").unwrap();
+        let next = unique_sibling_with_timestamp(&path, "bak", timestamp).unwrap();
+        assert_eq!(
+            next.file_name().unwrap().to_string_lossy(),
+            format!("settings.json.bak-{timestamp}-{}-1", std::process::id())
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     fn temp_settings_dir(label: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
             "openvivi-{label}-{}-{}",
@@ -809,6 +880,84 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    fn existing_settings_store(label: &str) -> (PathBuf, SettingsStore, Vec<u8>) {
+        let dir = temp_settings_dir(label);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let original = br#"{"schema_version":1,"keep":"original"}"#.to_vec();
+        fs::write(&path, &original).unwrap();
+        let mut store = SettingsStore::at(path.clone());
+        store.load().unwrap();
+        (path, store, original)
+    }
+
+    #[test]
+    fn injected_backup_failure_preserves_old_settings_and_skips_apply() {
+        let (path, mut store, original) = existing_settings_store("settings-backup-failure");
+        store.failpoint = Some(SaveFailpoint::Backup);
+        let changed = Preferences {
+            line_numbers: false,
+            ..Preferences::default()
+        };
+        let error = store.save(&changed).unwrap_err();
+        assert!(error.to_string().contains("バックアップ"));
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert!(store.load().unwrap().line_numbers);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn injected_temp_write_failure_preserves_old_settings_and_cleans_temp_file() {
+        let (path, mut store, original) = existing_settings_store("settings-temp-write-failure");
+        store.failpoint = Some(SaveFailpoint::TempWrite);
+        assert!(store.save(&Preferences::default()).is_err());
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert!(
+            fs::read_dir(path.parent().unwrap())
+                .unwrap()
+                .filter_map(Result::ok)
+                .all(|entry| !entry.file_name().to_string_lossy().contains(".tmp-"))
+        );
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn injected_replace_failure_restores_old_settings_from_backup() {
+        let (path, mut store, original) = existing_settings_store("settings-replace-failure");
+        store.failpoint = Some(SaveFailpoint::Replace);
+        let error = store.save(&Preferences::default()).unwrap_err();
+        assert!(error.to_string().contains("元の設定を復元しました"));
+        assert_eq!(fs::read(&path).unwrap(), original);
+        let backup = fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(Result::ok)
+            .find(|entry| entry.file_name().to_string_lossy().contains(".bak-"))
+            .expect("backup remains available");
+        assert_eq!(fs::read(backup.path()).unwrap(), original);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn failed_restore_reports_backup_path_and_keeps_backup_bytes() {
+        let (path, mut store, original) = existing_settings_store("settings-restore-failure");
+        store.failpoint = Some(SaveFailpoint::ReplaceAndRestore);
+        let error = store.save(&Preferences::default()).unwrap_err();
+        assert!(error.to_string().contains("復旧用バックアップ:"));
+        assert!(!path.exists());
+        let backup = fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(Result::ok)
+            .find(|entry| entry.file_name().to_string_lossy().contains(".bak-"))
+            .expect("manual recovery backup remains");
+        assert!(
+            error
+                .to_string()
+                .contains(&backup.path().display().to_string())
+        );
+        assert_eq!(fs::read(backup.path()).unwrap(), original);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
     #[test]
     fn all_preferences_round_trip_and_unknown_values_survive() {
         let dir = temp_settings_dir("settings-round-trip");
@@ -882,6 +1031,73 @@ mod tests {
     }
 
     #[test]
+    fn invalid_known_values_default_individually_and_report_warnings() {
+        let dir = temp_settings_dir("settings-invalid-values");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        fs::write(
+            &path,
+            br#"{"schema_version":1,"appearance":{"line_numbers":"yes","ruler":false,"ui_size":99},"future":7}"#,
+        )
+        .unwrap();
+        let mut store = SettingsStore::at(path.clone());
+        let loaded = store.load().unwrap();
+        assert!(loaded.line_numbers);
+        assert!(!loaded.ruler);
+        assert_eq!(loaded.ui_size, Preferences::default().ui_size);
+        assert!(
+            store
+                .warnings()
+                .iter()
+                .any(|warning| warning.contains("line_numbers"))
+        );
+        assert!(
+            store
+                .warnings()
+                .iter()
+                .any(|warning| warning.contains("ui_size"))
+        );
+        store.save(&loaded).unwrap();
+        let saved: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(saved.get("future"), Some(&Value::from(7)));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn reload_accepts_external_file_as_new_save_baseline() {
+        let dir = temp_settings_dir("settings-reload-baseline");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        fs::write(
+            &path,
+            br#"{"schema_version":1,"appearance":{"line_numbers":true}}"#,
+        )
+        .unwrap();
+        let mut store = SettingsStore::at(path.clone());
+        store.load().unwrap();
+        fs::write(
+            &path,
+            br#"{"schema_version":1,"appearance":{"line_numbers":false},"from_external":true}"#,
+        )
+        .unwrap();
+        assert!(store.save(&Preferences::default()).is_err());
+        let reloaded = store.load().unwrap();
+        assert!(!reloaded.line_numbers);
+        let updated = Preferences {
+            line_numbers: true,
+            ..reloaded
+        };
+        store.save(&updated).unwrap();
+        let saved: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(
+            saved.pointer("/appearance/line_numbers"),
+            Some(&Value::Bool(true))
+        );
+        assert_eq!(saved.get("from_external"), Some(&Value::Bool(true)));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn out_of_range_preferences_are_rejected_before_file_changes() {
         let dir = temp_settings_dir("settings-range-validation");
         fs::create_dir_all(&dir).unwrap();
@@ -921,6 +1137,27 @@ mod tests {
         assert_eq!(editor.tabs[editor.active].mode, super::super::Mode::Insert);
         assert!(!editor.tabs[editor.active].show_line_numbers.0);
         assert_eq!(editor.tabs[editor.active].effective_tab_width(), 8);
+    }
+
+    #[test]
+    fn failed_settings_save_does_not_apply_partial_runtime_changes() {
+        let (path, mut store, _) = existing_settings_store("settings-runtime-atomicity");
+        store.failpoint = Some(SaveFailpoint::Backup);
+        let mut editor = super::super::Editor {
+            settings_store: store,
+            ..super::super::Editor::default()
+        };
+        let before = editor.preferences.clone();
+        let draft = Preferences {
+            line_numbers: false,
+            tab_width: 8,
+            ..Preferences::default()
+        };
+        assert!(editor.save_and_apply_preferences(&draft).is_err());
+        assert_eq!(editor.preferences, before);
+        assert!(editor.tabs[0].show_line_numbers.0);
+        assert_eq!(editor.tabs[0].effective_tab_width(), 4);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 }
 
