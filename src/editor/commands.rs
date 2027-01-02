@@ -123,7 +123,7 @@ impl Editor {
         let t = &mut self.tabs[self.active];
         match id {
             1 => self.request(Action::New, ctx),
-            2 => self.ask(Action::Open),
+            2 => self.request(Action::Open, ctx),
             3 => self.run(Action::Save, ctx),
             4 => self.save_all(),
             5 | 6 => {

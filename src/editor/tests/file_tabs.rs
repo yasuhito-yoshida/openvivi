@@ -143,7 +143,7 @@ fn browser_open_save_overwrite_and_recent() {
     fs::write(&existing, "original").unwrap();
     let ctx = Context::default();
     let mut e = Editor::default();
-    e.request(Action::Open, &ctx);
+    e.ask(Action::Open);
     e.browser.navigate(root.clone()).unwrap();
     e.input = "日本 語.txt".into();
     e.run(Action::Open, &ctx);
@@ -178,7 +178,7 @@ fn browser_open_save_overwrite_and_recent() {
         "edited"
     );
     assert_eq!(e.recent.files.len(), 2);
-    e.request(Action::Open, &ctx);
+    e.ask(Action::Open);
     e.input = "absent.txt".into();
     e.run(Action::Open, &ctx);
     assert!(!e.error.is_empty());

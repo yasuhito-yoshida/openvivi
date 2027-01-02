@@ -179,6 +179,9 @@ fn every_modal_can_render_and_escape() {
     let ctx = Context::default();
     frame(&mut e, &ctx, vec![]);
     for id in [2, 15, 18, 19, 32, 33, 35, 36, 49] {
+        if id == 2 {
+            e.open_picker_override = Some(Box::new(|_| Ok(None)));
+        }
         e.command(&ctx, id);
         frame(&mut e, &ctx, vec![]);
         frame(&mut e, &ctx, vec![key(Key::Escape, Modifiers::NONE)]);
@@ -224,6 +227,7 @@ fn larger_ui_font_keeps_menus_and_dialogs_usable() {
     frame(&mut e, &ctx, vec![key(Key::F10, Modifiers::NONE)]);
     assert_eq!(e.tools.menu, Some(0));
     frame(&mut e, &ctx, vec![key(Key::Escape, Modifiers::NONE)]);
+    e.open_picker_override = Some(Box::new(|_| Ok(None)));
     e.command(&ctx, 2);
     frame(&mut e, &ctx, vec![]);
     frame(&mut e, &ctx, vec![key(Key::Escape, Modifiers::NONE)]);

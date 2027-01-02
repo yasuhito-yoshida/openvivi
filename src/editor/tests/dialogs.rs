@@ -1,6 +1,62 @@
 use super::*;
 
 #[test]
+fn open_request_dispatches_to_the_target_picker_and_keeps_cancelled_state() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!("openvivi-picker-route-{nonce}"));
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("selected.txt");
+    std::fs::write(&path, "picked through native route").unwrap();
+    let ctx = Context::default();
+    let mut editor = Editor::default();
+    editor.tabs[0].doc.text = "keep on cancel".into();
+    let picker_called = std::rc::Rc::new(std::cell::Cell::new(false));
+    let picker_called_in_callback = picker_called.clone();
+    let selected_path = path.clone();
+
+    editor.open_picker_override = Some(Box::new(move |_| {
+        picker_called_in_callback.set(true);
+        Ok(Some(selected_path))
+    }));
+    editor.command(&ctx, 2);
+
+    if cfg!(target_os = "windows") {
+        assert!(
+            picker_called.get(),
+            "Windows must call the native picker provider"
+        );
+        assert_eq!(
+            editor.tabs.last().unwrap().doc.text,
+            "picked through native route"
+        );
+        assert!(editor.dialog.is_none());
+        let previous_tabs = editor.tabs.len();
+        let previous_text = editor.tabs.last().unwrap().doc.text.clone();
+        editor.open_picker_override = Some(Box::new(|_| Ok(None)));
+        editor.command(&ctx, 2);
+        assert_eq!(editor.tabs.len(), previous_tabs, "cancel must keep tabs");
+        assert_eq!(
+            editor.tabs.last().unwrap().doc.text,
+            previous_text,
+            "cancel must keep the current document"
+        );
+    } else {
+        assert!(
+            !picker_called.get(),
+            "Linux must use the built-in file browser"
+        );
+        assert_eq!(editor.tabs[0].doc.text, "keep on cancel");
+        assert!(matches!(editor.dialog, Some(Action::Open)));
+    }
+
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}
+
+#[test]
 fn file_dialog_geometry_stays_stable() {
     for (width, size) in [(1600., 16.), (1600., 24.), (360., 16.), (360., 24.)] {
         let ctx = Context::default();
@@ -16,7 +72,7 @@ fn file_dialog_geometry_stays_stable() {
             }
         });
         let mut e = Editor::default();
-        e.request(Action::Open, &ctx);
+        e.ask(Action::Open);
         let mut samples = Vec::new();
         for n in 0..121 {
             let mut geometry = None;

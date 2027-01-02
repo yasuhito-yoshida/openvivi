@@ -37,7 +37,6 @@ mod native {
     #[link(name = "comdlg32")]
     unsafe extern "system" {
         fn GetOpenFileNameW(info: *mut OpenFileNameW) -> i32;
-        fn GetSaveFileNameW(info: *mut OpenFileNameW) -> i32;
         fn CommDlgExtendedError() -> u32;
     }
     #[link(name = "user32")]
@@ -49,11 +48,7 @@ mod native {
         text.encode_utf16().chain([0]).collect()
     }
 
-    fn dialog(
-        save: bool,
-        initial: Option<PathBuf>,
-        name: Option<&str>,
-    ) -> Result<Option<PathBuf>, String> {
+    fn dialog(initial: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
         let mut filter = wide("すべてのファイル (*.*)");
         filter.pop();
         filter.extend(wide("*.*"));
@@ -68,16 +63,12 @@ mod native {
         filter.push(0);
 
         let mut file = vec![0u16; 32768];
-        if let Some(name) = name {
-            let chars: Vec<u16> = name.encode_utf16().take(file.len() - 1).collect();
-            file[..chars.len()].copy_from_slice(&chars);
-        }
         let dir = initial.map(|p| {
             let mut s: Vec<u16> = p.as_os_str().encode_wide().collect();
             s.push(0);
             s
         });
-        let title = wide(if save { "保存" } else { "開く" });
+        let title = wide("開く");
         let mut info = OpenFileNameW {
             size: size_of::<OpenFileNameW>() as u32,
             owner: unsafe { GetActiveWindow() },
@@ -92,13 +83,7 @@ mod native {
             max_file_title: 0,
             initial_dir: dir.as_ref().map_or(std::ptr::null(), |d| d.as_ptr()),
             title: title.as_ptr(),
-            flags: 0x0008
-                | 0x80000
-                | if save {
-                    0x0002 | 0x0004
-                } else {
-                    0x1000 | 0x0800
-                },
+            flags: 0x0008 | 0x80000 | 0x1000 | 0x0800,
             file_offset: 0,
             extension_offset: 0,
             default_extension: std::ptr::null(),
@@ -109,13 +94,7 @@ mod native {
             reserved_value: 0,
             flags_ex: 0,
         };
-        let accepted = unsafe {
-            if save {
-                GetSaveFileNameW(&mut info)
-            } else {
-                GetOpenFileNameW(&mut info)
-            }
-        };
+        let accepted = unsafe { GetOpenFileNameW(&mut info) };
         if accepted == 0 {
             let code = unsafe { CommDlgExtendedError() };
             return if code == 0 {
@@ -129,24 +108,11 @@ mod native {
     }
 
     pub(super) fn open(initial: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
-        dialog(false, initial, None)
-    }
-    pub(super) fn save(
-        initial: Option<PathBuf>,
-        name: Option<&str>,
-    ) -> Result<Option<PathBuf>, String> {
-        dialog(true, initial, name)
+        dialog(initial)
     }
 }
 
 #[cfg(windows)]
 pub(super) fn open(initial: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
     native::open(initial)
-}
-#[cfg(windows)]
-pub(super) fn save(
-    initial: Option<PathBuf>,
-    name: Option<&str>,
-) -> Result<Option<PathBuf>, String> {
-    native::save(initial, name)
 }

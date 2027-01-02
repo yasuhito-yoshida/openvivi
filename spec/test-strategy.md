@@ -137,7 +137,7 @@ L0～L3は通常のRust検証で実行する。L4は自動テスト結果へ混�
 | `settings.md` | SET-TEST-01～13 | 未実装中はpending。設定ストレージ、画面操作、OS別保存へ分ける |
 | `title-bar.md` | TITLE-TEST-01～06 / FORMAT-TEST-01～13 | 基本タイトルと追加形式を分け、文字コード未実装をpassにしない |
 | `typography.md` / `ui-layout.md` | FONT-04、DIALOG-A、FONT-A | 手元のフォント有無に依存する確認と純粋な共通関数確認を分ける |
-| `file-dialogs.md` | FILE-A、FILE-PIN、FILE-POS-A | OS標準ファイルピッカーを使用せず、内蔵ダイアログの配置・寸法・再表示をegui描画テストと各OS GUIで確認する |
+| `file-dialogs.md` | FILE-A、FILE-PIN、FILE-POS-A、FILE-OS-A | Windowsの「開く」は標準ピッカー、Linuxターゲットの「開く」と両OSの保存画面は内蔵ダイアログとなることをOS別に確認する。ターゲット選択は自動テスト、ネイティブ表示・キャンセル・失敗は各OS GUIで確認する |
 | `vi-mode.md` | VI-INS、VI-CMD、VI-SEARCH、VI-SUB、受け入れ試験の全行 | ViVi原資料の未検証事項は比較テストpendingまたはreference-onlyにする |
 | `vi-marks-ex.md` | VI-MARK-TEST、VI-EX-ADDR-TEST、VI-EX-YANK-TEST | DONE-009の通常登録・移動・キャンセル・タブ分離・Undo/Redo、DONE-010の`:'m,y`・ex yank/put・NORMAL y/yy/count yank/p/P条件・末尾改行直後のEOF貼り付けは自動確認済み。TODO-016のVI-MARK-TEST-13/14は実装済み動作の回帰テスト待ち。TODO-017（旧TODO4-TEST-01～07）はex管理と範囲拡張の未実装条件 |
 | `markdown-viewer.md` | MD-A01～MD-A12 | 基本プレビューと3モード・Codex連携を別実装状態で扱う |

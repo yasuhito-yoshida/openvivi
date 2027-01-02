@@ -6,7 +6,7 @@ WindowsとUbuntuの両方でのネイティブ動作を基本仕様としてい�
 
 ## ファイルを開く・保存する
 
-「開く」、別名保存、無題文書の保存ではOpenViVi内蔵のファイルダイアログを使います。ダイアログは親ウィンドウ中央に表示され、親領域の約80%（最大1200×750論理px）に収まります。WindowsとUbuntuで同じ配置・寸法規則を使います。
+「開く」はWindowsネイティブではWindows標準のファイル選択ダイアログ、Ubuntu・WSL/WSLgなどLinux版ではOpenViVi内蔵のファイルダイアログを使います。別名保存と無題文書の保存は両OSとも内蔵ダイアログです。内蔵ダイアログは親ウィンドウ中央に表示され、親領域の約80%（最大1200×750論理px）に収まります。選択後の読込・保存処理は共通です。
 
 ### Ubuntuへインストール
 
@@ -150,7 +150,7 @@ CRLF / LFは保存時に保持します。`:set ff=dos` / `:set ff=unix`で変�
 
 「現在のファイルをピン留め／解除」でも登録できます。無題の場合は先に保存してください。ピン留めは再起動後も残り、「履歴を消去」でも消えません。解除は星ボタン、Space、ピン留め一覧のDeleteで行い、実ファイルは削除しません。
 
-開く・別名保存はOpenViVi内蔵ダイアログを使います。配置と寸法は [ファイル選択仕様](../spec/file-dialogs.md) を参照してください。履歴とピン留めはWindowsではAPPDATA、Linux/WSLではXDG_CONFIG_HOMEまたは ~/.config の下の OpenViVi/recent-files.json に保存します。[ファイル選択と履歴の仕様](../spec/file-dialogs.md) を参照してください。
+別名保存はOpenViVi内蔵ダイアログを使います。「開く」のOS別動作と内蔵画面の配置・寸法は [ファイル選択仕様](../spec/file-dialogs.md) を参照してください。履歴とピン留めはWindowsではAPPDATA、Linux/WSLではXDG_CONFIG_HOMEまたは ~/.config の下の OpenViVi/recent-files.json に保存します。
 
 ## フォントと印刷
 

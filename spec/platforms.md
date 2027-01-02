@@ -13,8 +13,11 @@ WindowsネイティブアプリとUbuntuネイティブアプリの両方とし�
 | 設定領域 | APPDATAのOpenViVi配下 | XDG_CONFIG_HOME、未指定なら ~/.config/OpenViVi |
 | フォント | Windowsで利用可能なUI・等幅フォント | Ubuntuで利用可能なUI・等幅・日本語フォント |
 | 印刷 | Windowsの印刷機能 | CUPSによる印刷 |
+| 「開く」のファイル選択 | Windows標準ファイル選択ダイアログ | OpenViVi内蔵一覧付きダイアログ |
 
 WSL/WSLgでの実行は追加の開発・確認環境とする。WSLでの動作確認をWindowsネイティブまたはUbuntuデスクトップでの確認として数えない。
+
+ファイル選択UIは実行環境の推測ではなくRustのコンパイルターゲットで選ぶ。Windows向けターゲットでは「開く」にWindows標準ダイアログを使い、Linux向けターゲットではWSL/WSLgを含め内蔵ダイアログを使う。Windows上からLinux向けにクロスコンパイルした場合もLinux向け挙動となる。
 
 対象のOSバージョン、CPUアーキテクチャ、GUIセッション、依存ライブラリの版はリリース時の対応表で明示する。現段階では最低OS版や追加アーキテクチャの対応完了を断定しない。
 
@@ -75,6 +78,7 @@ Codexペインは実装中。Codex CLIがない場合も両OSの通常編集を�
 | PLATFORM-A09 | PLATFORM-IME-A01 を Windows と Ubuntu X11 で実施し、Ubuntu の XWayland 経由の結果も区別して記録する |
 | PLATFORM-A05 | 設定保存・復元、最近のファイル、ピン留め、取消と失敗時の文書保持を両OSで確認する |
 | PLATFORM-A06 | 書体の代替、表示倍率、ダイアログの幅・位置を確認する |
+| PLATFORM-A10 | Windowsネイティブの「開く」で標準ダイアログ、UbuntuネイティブとWSL/WSLgの「開く」で内蔵ダイアログを確認する |
 | PLATFORM-A07 | 印刷先なしの案内と、設定済み環境でのプレビュー・出力を確認する |
 | PLATFORM-A08 | Windows・Ubuntuでウィンドウ端と角のドラッグによるリサイズ、および最小サイズ制限を確認する |
 

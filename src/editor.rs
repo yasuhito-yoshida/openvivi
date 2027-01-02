@@ -24,6 +24,8 @@ mod vi_repeat;
 mod vi_tests;
 mod vi_yank;
 mod window;
+#[cfg(windows)]
+mod windows_dialog;
 use tabs::Tab;
 mod agent;
 mod dialog;
@@ -37,6 +39,8 @@ use crate::document::Document;
 use eframe::egui::{Context, ViewportCommand};
 use input::Mode;
 use std::path::PathBuf;
+#[cfg(test)]
+type OpenPicker = dyn FnOnce(Option<PathBuf>) -> Result<Option<PathBuf>, String>;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
@@ -96,6 +100,8 @@ pub(crate) struct Editor {
     color_category: usize,
     encoding_retry: Option<PathBuf>,
     dialog_generation: u64,
+    #[cfg(test)]
+    open_picker_override: Option<Box<OpenPicker>>,
 }
 
 impl Default for Editor {
@@ -169,6 +175,8 @@ impl Default for Editor {
             color_category: 0,
             encoding_retry: None,
             dialog_generation: 0,
+            #[cfg(test)]
+            open_picker_override: None,
         }
     }
 }
@@ -277,10 +285,46 @@ impl Editor {
         self.dialog = Some(action);
     }
     fn request(&mut self, action: Action, ctx: &Context) {
+        #[cfg(test)]
+        if action == Action::Open
+            && let Some(picker) = self.open_picker_override.take()
+        {
+            self.request_with_open_picker(action, ctx, picker);
+            return;
+        }
+        #[cfg(windows)]
+        self.request_with_open_picker(action, ctx, windows_dialog::open);
+        #[cfg(not(windows))]
+        self.request_with_open_picker(action, ctx, |_| Ok(None));
+    }
+    fn request_with_open_picker(
+        &mut self,
+        action: Action,
+        ctx: &Context,
+        picker: impl FnOnce(Option<PathBuf>) -> Result<Option<PathBuf>, String>,
+    ) {
         match action {
             Action::New => self.run(action, ctx),
             Action::Save => self.run(action, ctx),
-            _ => self.ask(action),
+            Action::Open if cfg!(target_os = "windows") => {
+                let initial = self.tabs[self.active]
+                    .doc
+                    .path()
+                    .and_then(|path| path.parent())
+                    .filter(|path| path.is_dir())
+                    .map(PathBuf::from)
+                    .or_else(|| self.recent.directory.clone().filter(|path| path.is_dir()))
+                    .or_else(|| std::env::current_dir().ok());
+                match picker(initial) {
+                    Ok(Some(path)) => self.open(path),
+                    Ok(None) => {}
+                    Err(error) => self.error = error,
+                }
+            }
+            Action::Open => self.ask(Action::Open),
+            _ => {
+                self.ask(action);
+            }
         }
     }
     fn run(&mut self, action: Action, ctx: &Context) {

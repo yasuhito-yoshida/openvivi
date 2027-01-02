@@ -91,7 +91,7 @@ MS ゴシックの標準表示では半角幅は約 15、行高は約 30。実�
 
 ## S02 ファイルを開く・別名保存
 
-Windows・UbuntuともOpenViVi内蔵のファイルダイアログを親ウィンドウ中央に表示する。配置・寸法は [ファイル選択仕様](file-dialogs.md#file-01-pos-共通の配置とサイズ) に従う。[詳細仕様と受け入れ条件](file-dialogs.md) を基準とする。アプリ内の確認・検索などのダイアログ安定化は [DIALOG-STABLE要件](ui-layout.md) に従う。
+Windowsネイティブの「開く」はWindows標準ファイル選択ダイアログを使う。Linuxターゲットの「開く」と両OSの別名保存・無題保存はOpenViVi内蔵ダイアログを親ウィンドウ中央に表示する。内蔵画面の配置・寸法は [ファイル選択仕様](file-dialogs.md#file-01-pos-共通の配置とサイズ) に従う。OS別の選択条件と受け入れ条件も同仕様を基準とする。アプリ内の確認・検索などのダイアログ安定化は [DIALOG-STABLE要件](ui-layout.md) に従う。
 
 ![ファイルを開くダイアログ](file-dialog.png)
 
